@@ -69,7 +69,7 @@ Authority flows downward through a closed policy schema, exact signature verific
 
 ### Evidence plane
 
-Receipts, Fleet audit records, checkpoints, resilience events, recorded pilots, and continuity envelopes describe decisions and system health. They are evidence about authority use. They are never authority for a new physical action. (`guides/INTEGRATION.md:133 "They never grant, broaden, or revoke permission."`; `runtime/simulator/contracts-core.js:148-164`; `continuity-evidence.js:84-126 "validateContinuityEvidence"`; `continuity-evidence.js:160 "verifyContinuityEnvelope"`)
+Receipts, Fleet audit records, checkpoints, resilience events, recorded pilots, and continuity envelopes describe decisions and system health. They are evidence about authority use. They are never authority for a new physical action. (`guides/INTEGRATION.md:133 "They never grant, broaden, or revoke permission."`; `runtime/simulator/contracts-core.js:148-164`; `continuity-evidence.js:92-134 "validateContinuityEvidence"`; `continuity-evidence.js:189 "verifyContinuityEnvelope"`)
 
 Private Guardian heartbeats, Fleet snapshots, and Fleet transition events extend this plane with operational diagnosis. Their state classifications remain observational and cannot substitute for local policy, evidence, checkpoint, or lease rules. (`runtime/observability/guardian-fleet-state.js:185-230 "deriveGuardianStateUnchecked"`; `runtime/observability/guardian-fleet-state.js:358-445 "createGuardianHeartbeatGuard"`)
 
@@ -122,7 +122,7 @@ The target provenance model must carry two identities:
 
 Historical manifests remain immutable. Manifest v2 adds this distinction for new releases without rewriting prior records.
 
-The Go producer identity is no longer open. Manifest v2 names it as the `decision_producer` role at private `NellInc/Bounder-from-org` at a full commit. Historical manifests v1.1.2 to v1.2.4 remain byte-immutable and retain producer commit `d058ae1` (which was never merged to `master`; its contract change was later merged on `master` for v1.2.5 onwards). The derivation receipt records which remote-tracking refs contain the producer commit, and sealing refuses any commit that the run did not see on `origin/master`. The system descriptor carries this standing note alongside the remaining open boundary: public reproducibility still requires producer access or a future public mirror or reviewable source bundle. (`release/bounder-reference-v1.1.1.manifest.json:11-16 "decision_producer"`; `system/bounder-system.v1.json:1687 "never merged to master"`; `scripts/generate-release-manifest-v2.mjs:203-205 "default_ref_contains_commit"`)
+The Go producer identity is no longer open. Manifest v2 names it as the `decision_producer` role at private `NellInc/Bounder-from-org` at a full commit. Historical manifests v1.1.2 to v1.2.4 remain byte-immutable and retain producer commit `d058ae1` (which was never merged to `master`; its contract change was later merged on `master` for v1.2.5 onwards). The derivation receipt records which remote-tracking refs contain the producer commit, and sealing refuses any commit that the run did not see on `origin/master`. The system descriptor carries this standing note alongside the remaining open boundary: public reproducibility still requires producer access or a future public mirror or reviewable source bundle. (`release/bounder-reference-v1.1.1.manifest.json:11-16 "decision_producer"`; `system/bounder-system.v1.json:1690 "never merged to master"`; `scripts/generate-release-manifest-v2.mjs:203-205 "default_ref_contains_commit"`)
 
 ## Evidence State Model
 
@@ -137,7 +137,7 @@ Every evidence surface should expose one of these mutually exclusive states:
 | `LIVE_INVALID` | Live evidence failed transport, signature, shape, identity, or ordering | Reject it and retain the local safe state |
 | `AUTHORITY_HELD` | Valid evidence describes a policy or continuity state that cannot grant current permission | Show the reason for hold without converting evidence into authority |
 
-This vocabulary consolidates states already represented by the continuity lease, staging fallback, receipt readiness, policy validity, and simulator fail-closed behavior. (`continuity-evidence.js:396 "createContinuityLeaseController"`; `continuity-evidence.js:497 "classifyContinuityFailure"`; `staging-feed.js:438 "loadPilotEvidence"`; `runtime/policy/presentation-state.js:31 "classifyAuthority"`; `simulator-fallback.js:285 "failClosed"`)
+This vocabulary consolidates states already represented by the continuity lease, staging fallback, receipt readiness, policy validity, and simulator fail-closed behavior. (`continuity-evidence.js:443 "createContinuityLeaseController"`; `continuity-evidence.js:544 "classifyContinuityFailure"`; `staging-feed.js:438 "loadPilotEvidence"`; `runtime/policy/presentation-state.js:31 "classifyAuthority"`; `simulator-fallback.js:285 "failClosed"`)
 
 ## Cross-Layer Invariants
 

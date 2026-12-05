@@ -2,6 +2,12 @@ import { decodeBase64 as decodeCanonicalBase64 } from "./runtime/crypto/encoding
 import { parseStrictJSON } from "./runtime/json/policy-json.js";
 
 const ENVELOPE_VERSION = "bounder-continuity-envelope/v1";
+// creed-hybrid-sig-v1 evidence travels only as envelope v2 and is accepted only under a
+// hybrid key pinned by the page (no hybrid key is pinned yet, so v2 is refused today).
+const ENVELOPE_VERSION_V2 = "bounder-continuity-envelope/v2";
+const HYBRID_ALGORITHM = "Ed25519+ML-DSA-65";
+const HYBRID_PUBLIC_KEY_BYTES = 32 + 1952;
+const HYBRID_SIGNATURE_BYTES = 64 + 3309;
 const EVIDENCE_VERSION = "bounder-continuity-evidence/v1";
 const EXPECTED_FLEET = "relief-fleet";
 const EXPECTED_HOST = "bounder-fleet-continuity-staging.onrender.com";
@@ -157,33 +163,71 @@ export const createContinuityReplayGuard = (initialGeneratedAt = null, { allowRe
 
 const defaultReplayGuard = createContinuityReplayGuard();
 
+// Which algorithm verified each returned evidence object, so the page names it truthfully.
+const verifiedAlgorithms = new WeakMap();
+
+// Both halves over the same payload bytes (creed-hybrid-sig-v1), with the site's single
+// ML-DSA-65 verifier. Loaded only for a v2 envelope, so the Ed25519 path loads nothing new.
+const verifyHybridContinuitySignature = async (publicKeyBytes, signature, payloadBytes, cryptoImpl, mldsa65) => {
+  let verifyHybridSignature;
+  try {
+    ({ verifyHybridSignature } = await import("./runtime/policy/contracts.js"));
+  } catch {
+    throw new ContinuityUnsupportedError("this browser cannot verify ML-DSA-65 signatures");
+  }
+  try {
+    return await verifyHybridSignature(publicKeyBytes, signature, payloadBytes, { cryptoImpl, mldsa65 });
+  } catch (error) {
+    if (error?.name === "NotSupportedError") throw new ContinuityUnsupportedError();
+    if (error instanceof Error && /cannot verify (Ed25519|ML-DSA-65) signatures/.test(error.message)) {
+      throw new ContinuityUnsupportedError(error.message);
+    }
+    throw error;
+  }
+};
+
 export const verifyContinuityEnvelope = async ({
   envelope,
   publicKeyHex,
   publicKeyID,
+  hybridPublicKeyBase64,
+  hybridPublicKeyID,
+  mldsa65,
   cryptoImpl = globalThis.crypto,
   nowMs,
   clock = Date.now,
   replayGuard = defaultReplayGuard
 }) => {
   exactKeys(envelope, ["version", "algorithm", "public_key_id", "payload", "signature"], "continuity envelope");
-  if (typeof publicKeyID !== "string" || publicKeyID.trim().length === 0 || envelope.version !== ENVELOPE_VERSION || envelope.algorithm !== "Ed25519" || envelope.public_key_id !== publicKeyID) {
+  // (v1, Ed25519) under the Ed25519 pin, or (v2, Ed25519+ML-DSA-65) under the hybrid pin.
+  const hybrid = envelope.version === ENVELOPE_VERSION_V2 && envelope.algorithm === HYBRID_ALGORITHM;
+  const classical = envelope.version === ENVELOPE_VERSION && envelope.algorithm === "Ed25519";
+  const pinnedKeyID = hybrid ? hybridPublicKeyID : publicKeyID;
+  if (typeof pinnedKeyID !== "string" || pinnedKeyID.trim().length === 0 || !(hybrid || classical) || envelope.public_key_id !== pinnedKeyID) {
     throw new Error("continuity envelope metadata is invalid");
   }
   if (!cryptoImpl?.subtle) throw new ContinuityUnsupportedError("continuity signature verification is unavailable");
   const payloadBytes = decodeBase64(envelope.payload, "continuity payload", MAX_PAYLOAD_BYTES);
-  const signature = decodeBase64(envelope.signature, "continuity signature", ED25519_SIGNATURE_BYTES);
-  if (signature.length !== ED25519_SIGNATURE_BYTES) throw new Error("continuity envelope size is invalid");
-  const publicKeyBytes = decodeHex(publicKeyHex, "continuity public key");
   let signatureValid;
-  try {
-    const publicKey = await cryptoImpl.subtle.importKey("raw", publicKeyBytes, { name: "Ed25519" }, false, ["verify"]);
-    signatureValid = await cryptoImpl.subtle.verify({ name: "Ed25519" }, publicKey, signature, payloadBytes);
-  } catch (error) {
-    // WebCrypto reports an unrecognised algorithm as NotSupportedError (Chromium before 137,
-    // Firefox before 129, Safari before 17). Anything else stays an ordinary failure.
-    if (error?.name === "NotSupportedError") throw new ContinuityUnsupportedError();
-    throw error;
+  if (hybrid) {
+    const signature = decodeBase64(envelope.signature, "continuity signature", HYBRID_SIGNATURE_BYTES);
+    if (signature.length !== HYBRID_SIGNATURE_BYTES) throw new Error("continuity envelope size is invalid");
+    const publicKeyBytes = decodeBase64(hybridPublicKeyBase64, "continuity hybrid public key", HYBRID_PUBLIC_KEY_BYTES);
+    if (publicKeyBytes.length !== HYBRID_PUBLIC_KEY_BYTES) throw new Error("continuity hybrid public key is invalid");
+    signatureValid = await verifyHybridContinuitySignature(publicKeyBytes, signature, payloadBytes, cryptoImpl, mldsa65);
+  } else {
+    const signature = decodeBase64(envelope.signature, "continuity signature", ED25519_SIGNATURE_BYTES);
+    if (signature.length !== ED25519_SIGNATURE_BYTES) throw new Error("continuity envelope size is invalid");
+    const publicKeyBytes = decodeHex(publicKeyHex, "continuity public key");
+    try {
+      const publicKey = await cryptoImpl.subtle.importKey("raw", publicKeyBytes, { name: "Ed25519" }, false, ["verify"]);
+      signatureValid = await cryptoImpl.subtle.verify({ name: "Ed25519" }, publicKey, signature, payloadBytes);
+    } catch (error) {
+      // WebCrypto reports an unrecognised algorithm as NotSupportedError (Chromium before 137,
+      // Firefox before 129, Safari before 17). Anything else stays an ordinary failure.
+      if (error?.name === "NotSupportedError") throw new ContinuityUnsupportedError();
+      throw error;
+    }
   }
   if (!signatureValid) throw new Error("continuity evidence signature is invalid");
   const evidence = parseStrictContinuityJSON(payloadBytes, "continuity payload", MAX_PAYLOAD_BYTES);
@@ -191,7 +235,9 @@ export const verifyContinuityEnvelope = async ({
   const verificationTime = nowMs === undefined ? clock() : nowMs;
   const verified = validateContinuityEvidence(evidence, verificationTime);
   if (!replayGuard || typeof replayGuard.accept !== "function") throw new Error("continuity replay guard is invalid");
-  return replayGuard.accept(verified);
+  const accepted = replayGuard.accept(verified);
+  if (accepted && typeof accepted === "object") verifiedAlgorithms.set(accepted, envelope.algorithm);
+  return accepted;
 };
 
 const MONTHS_SHORT = Object.freeze(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
@@ -341,7 +387,8 @@ const renderEvidence = (root, evidence) => {
   issued.textContent = formatEvidenceTime(evidence.generated_at);
   // Machine-readable instant for <time>: HTML allows three fractional digits, so milliseconds.
   issued.setAttribute("datetime", new Date(parseUtcTimestamp(evidence.generated_at, "continuity timestamp").milliseconds).toISOString());
-  root.querySelector("[data-continuity-note]").textContent = "Exact Ed25519 payload verified in this browser. All 100 software Guardians completed policy sync, signed checkpoint verification, and local interlock evaluation.";
+  const algorithm = verifiedAlgorithms.get(evidence) === HYBRID_ALGORITHM ? HYBRID_ALGORITHM : "Ed25519";
+  root.querySelector("[data-continuity-note]").textContent = `Exact ${algorithm} payload verified in this browser. All 100 software Guardians completed policy sync, signed checkpoint verification, and local interlock evaluation.`;
 };
 
 const RECORDED_RUN = "The figures shown are from the recorded 100-Guardian run, not live.";
@@ -652,6 +699,9 @@ const bootstrap = () => {
   const configuredURL = document.querySelector('meta[name="bounder-continuity-feed"]')?.content || "";
   const publicKeyHex = document.querySelector('meta[name="bounder-continuity-public-key"]')?.content || "";
   const publicKeyID = document.querySelector('meta[name="bounder-continuity-key-id"]')?.content || "";
+  // Absent until a hybrid evidence key is provisioned and pinned: v2 envelopes are refused.
+  const hybridPublicKeyBase64 = document.querySelector('meta[name="bounder-continuity-hybrid-public-key"]')?.content || "";
+  const hybridPublicKeyID = document.querySelector('meta[name="bounder-continuity-hybrid-key-id"]')?.content || "";
   const replayGuard = createContinuityReplayGuard(null, { allowRepeat: true });
   const load = async () => {
     let envelope;
@@ -662,7 +712,7 @@ const bootstrap = () => {
       failure.continuityStage = "transport";
       throw failure;
     }
-    return verifyContinuityEnvelope({ envelope, publicKeyHex, publicKeyID, replayGuard });
+    return verifyContinuityEnvelope({ envelope, publicKeyHex, publicKeyID, hybridPublicKeyBase64, hybridPublicKeyID, replayGuard });
   };
   const visibility = {
     isHidden: () => document.visibilityState === "hidden",

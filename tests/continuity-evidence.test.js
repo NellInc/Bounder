@@ -1008,3 +1008,82 @@ test("the preview note names the same hosts the live-verification gate admits", 
   const source = readFileSync(new URL("../continuity-evidence.js", import.meta.url), "utf8");
   assert.match(source, /new Set\(\["bounder\.io", "www\.bounder\.io"\]\)/, "the gate admits both the apex and www hosts");
 });
+
+// creed-hybrid-sig-v1 continuity evidence (envelope v2). The fixture is a real envelope
+// produced by Bounder-Drone cmd/bounder-fleet-continuity publish() with test seeds.
+const hybridFixture = JSON.parse(readFileSync(new URL("./fixtures/continuity-hybrid-v2.json", import.meta.url), "utf8"));
+const HYBRID_AT = Date.parse(hybridFixture.verify_at);
+const verifyHybrid = (envelope, overrides = {}) => verify(envelope, {
+  hybridPublicKeyBase64: hybridFixture.public_key_base64,
+  hybridPublicKeyID: hybridFixture.public_key_id,
+  nowMs: HYBRID_AT,
+  ...overrides
+});
+
+test("a Go-produced v2 hybrid envelope verifies only under the pinned hybrid key", async () => {
+  const { envelope } = hybridFixture;
+  assert.equal(envelope.version, "bounder-continuity-envelope/v2");
+  assert.equal(envelope.algorithm, "Ed25519+ML-DSA-65");
+  assert.ok(JSON.stringify(envelope).length < MAX_BYTES, "the hybrid envelope fits the transport cap");
+  const verified = await verifyHybrid(envelope);
+  assert.equal(verified.device_count, 100);
+  assert.equal(Object.isFrozen(verified), true);
+
+  // The page names the algorithm that actually verified; Ed25519 wording is unchanged.
+  const hybridView = continuityRoot();
+  const hybridController = createContinuityLeaseController(hybridView.root, { clock: () => HYBRID_AT, timers: timerHarness().timers });
+  assert.equal(hybridController.showVerified(verified), true);
+  assert.match(hybridView.nodes.get("[data-continuity-note]").textContent, /^Exact Ed25519\+ML-DSA-65 payload verified in this browser\./);
+  const classicalView = continuityRoot();
+  const classicalController = createContinuityLeaseController(classicalView.root, { clock: () => NOW, timers: timerHarness().timers });
+  assert.equal(classicalController.showVerified(await verify(signedEnvelope())), true);
+  assert.match(classicalView.nodes.get("[data-continuity-note]").textContent, /^Exact Ed25519 payload verified in this browser\./);
+});
+
+test("hybrid continuity evidence fails closed on every downgrade, confusion, and tamper", async (t) => {
+  const { envelope } = hybridFixture;
+  const signature = Buffer.from(envelope.signature, "base64");
+  const tampered = Buffer.from(signature);
+  tampered[tampered.length - 1] ^= 1;
+  const payload = Buffer.from(envelope.payload, "base64");
+  const corrupted = Buffer.from(payload);
+  corrupted[corrupted.length - 2] ^= 1;
+  const cases = [
+    ["no hybrid key pinned (today's page)", envelope, { hybridPublicKeyBase64: undefined, hybridPublicKeyID: undefined }, /metadata is invalid/],
+    ["hybrid key id mismatch", envelope, { hybridPublicKeyID: "other" }, /metadata is invalid/],
+    ["hybrid labelled v1", { ...envelope, version: "bounder-continuity-envelope/v1" }, {}, /metadata is invalid/],
+    ["v2 labelled Ed25519", { ...envelope, algorithm: "Ed25519" }, {}, /metadata is invalid/],
+    ["hybrid under the Ed25519 pin", envelope, { publicKeyID: hybridFixture.public_key_id, hybridPublicKeyID: undefined }, /metadata is invalid/],
+    ["ML-DSA half tampered", { ...envelope, signature: tampered.toString("base64") }, {}, /signature is invalid/],
+    ["payload tampered", { ...envelope, payload: corrupted.toString("base64") }, {}, /signature is invalid/],
+    ["Ed25519 half only", { ...envelope, signature: signature.subarray(0, 64).toString("base64") }, {}, /envelope size is invalid/],
+    ["wrong pinned hybrid key", envelope, { hybridPublicKeyBase64: Buffer.alloc(1984, 7).toString("base64") }, /signature is invalid/],
+    ["short pinned hybrid key", envelope, { hybridPublicKeyBase64: Buffer.alloc(32, 7).toString("base64") }, /hybrid public key is invalid/],
+    ["ML-DSA verifier rejects", envelope, { mldsa65: { verify: () => false } }, /signature is invalid/]
+  ];
+  for (const [name, candidate, overrides, pattern] of cases) {
+    await t.test(name, () => assert.rejects(() => verifyHybrid(candidate, overrides), pattern));
+  }
+  // An Ed25519 v1 envelope is never accepted under the hybrid pin's id.
+  await assert.rejects(
+    () => verify(signedEnvelope(undefined, { public_key_id: hybridFixture.public_key_id }), {
+      hybridPublicKeyBase64: hybridFixture.public_key_base64,
+      hybridPublicKeyID: hybridFixture.public_key_id
+    }),
+    /metadata is invalid/
+  );
+});
+
+test("a browser without Ed25519 WebCrypto cannot verify hybrid evidence either", async () => {
+  const unsupported = {
+    subtle: {
+      importKey: async () => { throw new DOMException("Unrecognized name.", "NotSupportedError"); },
+      verify: async () => true
+    }
+  };
+  await assert.rejects(() => verifyHybrid(hybridFixture.envelope, { cryptoImpl: unsupported }), (error) => {
+    assert.ok(error instanceof ContinuityUnsupportedError);
+    assert.equal(classifyContinuityFailure(error), "unsupported");
+    return true;
+  });
+});
