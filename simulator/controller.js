@@ -325,7 +325,9 @@ const updateCameraNavigation = (delta) => {
 const {
   sun,
   hemisphere,
+  updateSkyDome,
   lampGlow,
+  lampHaloMaterial,
   buildingWindowMaterial,
   fairCloudMaterial,
   civilianBoundary,
@@ -344,7 +346,9 @@ const {
   curves,
   drone,
   droneTether,
+  droneBeaconMaterial,
   bounderEnvelope,
+  envelopeReticleMaterial,
   fleetDrones,
   leadRotors,
   fleetRotors,
@@ -895,10 +899,13 @@ const syncBoundaryLegend = (name) => {
 };
 
 const setEnvelopeHeld = (held) => {
-  bounderEnvelope.material.color.set(held ? colours.safety : colours.signal);
+  const tone = held ? colours.safety : colours.signal;
+  bounderEnvelope.material.color.set(tone);
+  envelopeReticleMaterial.color.set(tone);
+  droneBeaconMaterial.color.set(tone);
   if (!held) bounderEnvelope.scale.setScalar(1);
   if (legendBounderSwatch) {
-    legendBounderSwatch.style.background = held ? colours.safety : colours.signal;
+    legendBounderSwatch.style.background = tone;
     setLegendLabel(legendBounderSwatch, held ? "Bounder hold" : "Bounder envelope");
   }
 };
@@ -907,14 +914,15 @@ const setEnvelopeHeld = (held) => {
 // the operating window is dusk outside the authorised time window: a low, warm western sun
 // with long shadows, a cooler sky fill, lit windows and street lamps, not a uniform darkening.
 const atmospheres = Object.freeze({
-  clear: { background: "#b9d7df", fogNear: 28, fogFar: 62, sun: 3.1, sunColour: "#fff1cf", sunPosition: [-10, 18, 12], hemisphere: 2.15, sky: "#e9f7ff", groundLight: "#5b6749", clouds: "#f7fbfa", cloudOpacity: 0.88, fairClouds: true, lamps: 1.1, windowGlow: "#49747e", windowGlowIntensity: 0.18 },
-  weather: { background: "#a6b5b9", fogNear: 26, fogFar: 62, sun: 1.8, sunColour: "#f4f1e8", sunPosition: [-10, 18, 12], hemisphere: 1.75, sky: "#d7e1e4", groundLight: "#56614a", clouds: "#f7fbfa", cloudOpacity: 0.88, fairClouds: false, lamps: 1.1, windowGlow: "#49747e", windowGlowIntensity: 0.18 },
-  window: { background: "#a3a2c6", fogNear: 26, fogFar: 64, sun: 1.9, sunColour: "#ffb27a", sunPosition: [-15, 10, 14], hemisphere: 2.6, sky: "#aab4e0", groundLight: "#4f5a60", clouds: "#e9b7a4", cloudOpacity: 0.85, fairClouds: true, lamps: 4.2, windowGlow: "#ffc46b", windowGlowIntensity: 1.3 }
+  clear: { background: "#b9d7df", skyZenith: "#79b0ce", skyHorizon: "#d6e9ee", fogNear: 28, fogFar: 62, sun: 3.1, sunColour: "#fff1cf", sunPosition: [-10, 18, 12], hemisphere: 2.15, sky: "#e9f7ff", groundLight: "#5b6749", clouds: "#f7fbfa", cloudOpacity: 0.88, fairClouds: true, lamps: 1.1, lampHalo: 0.1, windowGlow: "#49747e", windowGlowIntensity: 0.18 },
+  weather: { background: "#a6b5b9", skyZenith: "#77888f", skyHorizon: "#b8c4c7", fogNear: 26, fogFar: 62, sun: 1.8, sunColour: "#f4f1e8", sunPosition: [-10, 18, 12], hemisphere: 1.75, sky: "#d7e1e4", groundLight: "#56614a", clouds: "#f7fbfa", cloudOpacity: 0.88, fairClouds: false, lamps: 1.1, lampHalo: 0.14, windowGlow: "#49747e", windowGlowIntensity: 0.18 },
+  window: { background: "#989ac2", skyZenith: "#4c547d", skyHorizon: "#d4a69c", fogNear: 26, fogFar: 64, sun: 1.9, sunColour: "#ffb27a", sunPosition: [-15, 10, 14], hemisphere: 2.6, sky: "#aab4e0", groundLight: "#4f5a60", clouds: "#e9b7a4", cloudOpacity: 0.85, fairClouds: true, lamps: 4.2, lampHalo: 0.85, windowGlow: "#ffc46b", windowGlowIntensity: 1.35 }
 });
 const applyAtmosphere = (name) => {
   const grade = atmospheres[name] ?? atmospheres.clear;
   scene.background.set(grade.background);
   if (rendererOperational) renderer.setClearColor(scene.background, 1);
+  updateSkyDome(grade.skyZenith, grade.skyHorizon);
   scene.fog.color.copy(scene.background);
   scene.fog.near = grade.fogNear;
   scene.fog.far = grade.fogFar;
@@ -928,6 +936,7 @@ const applyAtmosphere = (name) => {
   fairCloudMaterial.opacity = grade.cloudOpacity;
   ambientClouds.visible = grade.fairClouds;
   lampGlow.emissiveIntensity = grade.lamps;
+  lampHaloMaterial.opacity = grade.lampHalo;
   buildingWindowMaterial.emissive.set(grade.windowGlow);
   buildingWindowMaterial.emissiveIntensity = grade.windowGlowIntensity;
 };

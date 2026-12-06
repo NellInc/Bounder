@@ -1,0 +1,505 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T20:16:00Z",
+  "title": "Design System: Bounder",
+  "extensions": {
+    "colorMeta": {
+      "lime-signal": {
+        "role": "primary",
+        "displayName": "Lime Signal",
+        "canonical": "oklch(92.4% 0.214 123.5)",
+        "tonalRamp": [
+          "oklch(18% 0.045 123.5)",
+          "oklch(28% 0.075 123.5)",
+          "oklch(42% 0.115 123.5)",
+          "oklch(56% 0.155 123.5)",
+          "oklch(70% 0.190 123.5)",
+          "oklch(82% 0.208 123.5)",
+          "oklch(92.4% 0.214 123.5)",
+          "oklch(96% 0.095 123.5)"
+        ]
+      },
+      "oxide-red": {
+        "role": "secondary",
+        "displayName": "Oxide Red",
+        "canonical": "oklch(53.2% 0.165 29.8)",
+        "tonalRamp": [
+          "oklch(18% 0.055 29.8)",
+          "oklch(28% 0.095 29.8)",
+          "oklch(40% 0.138 29.8)",
+          "oklch(53.2% 0.165 29.8)",
+          "oklch(64% 0.150 29.8)",
+          "oklch(75% 0.115 29.8)",
+          "oklch(86% 0.070 29.8)",
+          "oklch(95% 0.025 29.8)"
+        ]
+      },
+      "held-crimson": {
+        "role": "secondary",
+        "displayName": "Held Crimson",
+        "canonical": "oklch(46.8% 0.154 27.6)",
+        "tonalRamp": [
+          "oklch(16% 0.050 27.6)",
+          "oklch(26% 0.090 27.6)",
+          "oklch(36% 0.128 27.6)",
+          "oklch(46.8% 0.154 27.6)",
+          "oklch(59% 0.145 27.6)",
+          "oklch(72% 0.110 27.6)",
+          "oklch(85% 0.065 27.6)",
+          "oklch(95% 0.022 27.6)"
+        ]
+      },
+      "cleared-forest": {
+        "role": "secondary",
+        "displayName": "Cleared Forest",
+        "canonical": "oklch(46.5% 0.120 135.2)",
+        "tonalRamp": [
+          "oklch(16% 0.042 135.2)",
+          "oklch(26% 0.072 135.2)",
+          "oklch(36% 0.100 135.2)",
+          "oklch(46.5% 0.120 135.2)",
+          "oklch(59% 0.115 135.2)",
+          "oklch(72% 0.090 135.2)",
+          "oklch(85% 0.055 135.2)",
+          "oklch(95% 0.020 135.2)"
+        ]
+      },
+      "warm-amber": {
+        "role": "tertiary",
+        "displayName": "Warm Amber",
+        "canonical": "oklch(83.2% 0.112 79.4)",
+        "tonalRamp": [
+          "oklch(18% 0.032 79.4)",
+          "oklch(30% 0.055 79.4)",
+          "oklch(44% 0.080 79.4)",
+          "oklch(58% 0.100 79.4)",
+          "oklch(71% 0.112 79.4)",
+          "oklch(83.2% 0.112 79.4)",
+          "oklch(90% 0.075 79.4)",
+          "oklch(96% 0.028 79.4)"
+        ]
+      },
+      "ochre-amber": {
+        "role": "tertiary",
+        "displayName": "Ochre Amber",
+        "canonical": "oklch(70.4% 0.148 73.5)",
+        "tonalRamp": [
+          "oklch(18% 0.042 73.5)",
+          "oklch(30% 0.072 73.5)",
+          "oklch(44% 0.105 73.5)",
+          "oklch(58% 0.132 73.5)",
+          "oklch(70.4% 0.148 73.5)",
+          "oklch(80% 0.120 73.5)",
+          "oklch(89% 0.072 73.5)",
+          "oklch(96% 0.025 73.5)"
+        ]
+      },
+      "cobalt-blue": {
+        "role": "tertiary",
+        "displayName": "Cobalt Blue",
+        "canonical": "oklch(62.8% 0.126 242.8)",
+        "tonalRamp": [
+          "oklch(18% 0.040 242.8)",
+          "oklch(30% 0.070 242.8)",
+          "oklch(44% 0.102 242.8)",
+          "oklch(54% 0.120 242.8)",
+          "oklch(62.8% 0.126 242.8)",
+          "oklch(75% 0.102 242.8)",
+          "oklch(86% 0.060 242.8)",
+          "oklch(95% 0.022 242.8)"
+        ]
+      },
+      "seafoam-teal": {
+        "role": "tertiary",
+        "displayName": "Seafoam Teal",
+        "canonical": "oklch(71.2% 0.098 175.4)",
+        "tonalRamp": [
+          "oklch(18% 0.032 175.4)",
+          "oklch(30% 0.055 175.4)",
+          "oklch(44% 0.078 175.4)",
+          "oklch(58% 0.092 175.4)",
+          "oklch(71.2% 0.098 175.4)",
+          "oklch(81% 0.080 175.4)",
+          "oklch(89% 0.048 175.4)",
+          "oklch(96% 0.018 175.4)"
+        ]
+      },
+      "meadow-green": {
+        "role": "tertiary",
+        "displayName": "Meadow Green",
+        "canonical": "oklch(66.4% 0.152 132.4)",
+        "tonalRamp": [
+          "oklch(18% 0.045 132.4)",
+          "oklch(30% 0.078 132.4)",
+          "oklch(44% 0.112 132.4)",
+          "oklch(56% 0.138 132.4)",
+          "oklch(66.4% 0.152 132.4)",
+          "oklch(78% 0.125 132.4)",
+          "oklch(88% 0.075 132.4)",
+          "oklch(96% 0.025 132.4)"
+        ]
+      },
+      "deep-charcoal-olive": {
+        "role": "neutral",
+        "displayName": "Deep Charcoal Olive",
+        "canonical": "oklch(18.2% 0.008 130)",
+        "tonalRamp": [
+          "oklch(14% 0.006 130)",
+          "oklch(18.2% 0.008 130)",
+          "oklch(28% 0.010 130)",
+          "oklch(40% 0.012 130)",
+          "oklch(54% 0.012 130)",
+          "oklch(70% 0.010 130)",
+          "oklch(84% 0.008 130)",
+          "oklch(94% 0.006 130)"
+        ]
+      },
+      "muted-slate-olive": {
+        "role": "neutral",
+        "displayName": "Muted Slate Olive",
+        "canonical": "oklch(33.8% 0.014 128)",
+        "tonalRamp": [
+          "oklch(16% 0.008 128)",
+          "oklch(25% 0.011 128)",
+          "oklch(33.8% 0.014 128)",
+          "oklch(46% 0.014 128)",
+          "oklch(59% 0.013 128)",
+          "oklch(72% 0.011 128)",
+          "oklch(85% 0.008 128)",
+          "oklch(95% 0.005 128)"
+        ]
+      },
+      "mineral-paper": {
+        "role": "neutral",
+        "displayName": "Mineral Paper",
+        "canonical": "oklch(94.1% 0.009 128)",
+        "tonalRamp": [
+          "oklch(18% 0.007 128)",
+          "oklch(32% 0.009 128)",
+          "oklch(46% 0.010 128)",
+          "oklch(60% 0.011 128)",
+          "oklch(74% 0.010 128)",
+          "oklch(86% 0.010 128)",
+          "oklch(94.1% 0.009 128)",
+          "oklch(98% 0.004 128)"
+        ]
+      },
+      "alabaster-white": {
+        "role": "neutral",
+        "displayName": "Alabaster White",
+        "canonical": "oklch(100% 0 0)",
+        "tonalRamp": [
+          "oklch(18% 0 0)",
+          "oklch(32% 0 0)",
+          "oklch(48% 0 0)",
+          "oklch(64% 0 0)",
+          "oklch(78% 0 0)",
+          "oklch(89% 0 0)",
+          "oklch(96% 0 0)",
+          "oklch(100% 0 0)"
+        ]
+      },
+      "paper-card": {
+        "role": "neutral",
+        "displayName": "Paper Card",
+        "canonical": "rgba(255, 255, 255, 0.56)",
+        "tonalRamp": [
+          "oklch(22% 0.006 128)",
+          "oklch(36% 0.007 128)",
+          "oklch(50% 0.008 128)",
+          "oklch(64% 0.008 128)",
+          "oklch(78% 0.007 128)",
+          "oklch(88% 0.006 128)",
+          "oklch(96% 0.004 128)",
+          "oklch(99% 0.002 128)"
+        ]
+      },
+      "graphite-olive": {
+        "role": "neutral",
+        "displayName": "Graphite Olive",
+        "canonical": "oklch(21.8% 0.009 132)",
+        "tonalRamp": [
+          "oklch(15% 0.006 132)",
+          "oklch(21.8% 0.009 132)",
+          "oklch(32% 0.011 132)",
+          "oklch(45% 0.012 132)",
+          "oklch(59% 0.011 132)",
+          "oklch(73% 0.009 132)",
+          "oklch(86% 0.007 132)",
+          "oklch(95% 0.004 132)"
+        ]
+      },
+      "basalt-olive": {
+        "role": "neutral",
+        "displayName": "Basalt Olive",
+        "canonical": "oklch(25.6% 0.010 132)",
+        "tonalRamp": [
+          "oklch(16% 0.007 132)",
+          "oklch(25.6% 0.010 132)",
+          "oklch(36% 0.012 132)",
+          "oklch(48% 0.012 132)",
+          "oklch(62% 0.011 132)",
+          "oklch(76% 0.009 132)",
+          "oklch(87% 0.007 132)",
+          "oklch(95% 0.004 132)"
+        ]
+      },
+      "hairline-dark": {
+        "role": "neutral",
+        "displayName": "Hairline Dark",
+        "canonical": "rgba(17, 19, 15, 0.2)",
+        "tonalRamp": [
+          "oklch(18% 0.008 130)",
+          "oklch(30% 0.008 130)",
+          "oklch(44% 0.008 130)",
+          "oklch(58% 0.007 130)",
+          "oklch(72% 0.007 130)",
+          "oklch(82% 0.006 130)",
+          "oklch(90% 0.005 130)",
+          "oklch(96% 0.004 130)"
+        ]
+      },
+      "hairline-strong": {
+        "role": "neutral",
+        "displayName": "Hairline Strong",
+        "canonical": "rgba(17, 19, 15, 0.34)",
+        "tonalRamp": [
+          "oklch(18% 0.008 130)",
+          "oklch(29% 0.008 130)",
+          "oklch(42% 0.008 130)",
+          "oklch(55% 0.008 130)",
+          "oklch(68% 0.007 130)",
+          "oklch(80% 0.006 130)",
+          "oklch(89% 0.005 130)",
+          "oklch(95% 0.004 130)"
+        ]
+      },
+      "hairline-light": {
+        "role": "neutral",
+        "displayName": "Hairline Light",
+        "canonical": "rgba(255, 255, 255, 0.2)",
+        "tonalRamp": [
+          "oklch(20% 0 0)",
+          "oklch(32% 0 0)",
+          "oklch(46% 0 0)",
+          "oklch(60% 0 0)",
+          "oklch(74% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(92% 0 0)",
+          "oklch(98% 0 0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Full-bleed homepage hero statement; condensed face with metric-matched self-hosted fallback."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Major editorial section statements, simulator hero, and decision receipt outcomes."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Subsection titles, legal/policy h2 headings, and dark evidence disclosure headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Primary prose and explanatory text; constrained to 58ch in policy reading columns."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase monospace eyebrows, navigation links, button labels, and telemetry kickers."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Decision reason codes, policy digests, signed JSON payloads, and tabular timestamps."
+      }
+    },
+    "shadows": [
+      {
+        "name": "frame",
+        "value": "0 24px 60px -22px rgba(17, 19, 15, 0.32), 0 4px 16px -4px rgba(17, 19, 15, 0.14)",
+        "purpose": "Frames primary standalone media artifacts (explainer film and 3D simulator stage)."
+      },
+      {
+        "name": "evidence-console",
+        "value": "0 22px 52px -28px rgba(17, 19, 15, 0.45)",
+        "purpose": "Grounds the dark evidence disclosure drawer stack below the light workbench."
+      },
+      {
+        "name": "operator-tour",
+        "value": "0 14px 32px -22px rgba(17, 19, 15, 0.28)",
+        "purpose": "Lifts the active lime-tinted guided-tour banner slightly above the workbench."
+      },
+      {
+        "name": "button-primary-hover",
+        "value": "0 10px 28px -10px rgba(201, 255, 87, 0.45)",
+        "purpose": "Subtle luminous hover elevation for primary Lime Signal buttons on dark grounds."
+      },
+      {
+        "name": "skip-link-focus",
+        "value": "0 12px 28px -8px rgba(17, 19, 15, 0.35)",
+        "purpose": "Floats the keyboard-focused skip link clearly above header and hero layers."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Primary deceleration curve for surface shifts, reveals, and control presses."
+      },
+      {
+        "name": "t-surface",
+        "value": "background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Standard interactive state transition for buttons, disclosures, and workbench controls."
+      },
+      {
+        "name": "scroll-reveal",
+        "value": "opacity 580ms cubic-bezier(0.22, 1, 0.36, 1), transform 620ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Single-pass upward reveal for editorial sections with 55ms child stagger."
+      },
+      {
+        "name": "interlock-gate-breathe",
+        "value": "4200ms ease-in-out infinite",
+        "purpose": "Quiet ambient breathing on the settled hero interlock gate line; disabled under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      { "name": "workbench-compact", "value": "1050px" },
+      { "name": "tablet-landscape", "value": "1023px" },
+      { "name": "roundtrip-stack", "value": "960px" },
+      { "name": "eyebrow-stack", "value": "900px" },
+      { "name": "stage-stack", "value": "760px" },
+      { "name": "mobile-header", "value": "680px" },
+      { "name": "mobile-controls", "value": "560px" },
+      { "name": "phone-narrow", "value": "420px" },
+      { "name": "phone-min", "value": "360px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-visibility Lime Signal CTA on dark hero and banner grounds.",
+      "html": "<a href=\"#\" class=\"ds-btn-primary\">SOURCE AND CONTRACTS <span aria-hidden=\"true\">&#x2197;</span></a>",
+      "css": ".ds-btn-primary { display: inline-flex; gap: 0.8rem; align-items: center; justify-content: center; min-height: 50px; padding: 0.85rem 1.35rem; color: var(--ink, #11130f); background: var(--signal, #c9ff57); border: 1px solid var(--signal, #c9ff57); border-radius: 0; font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.045em; text-decoration: none; text-transform: uppercase; cursor: pointer; transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-primary span { display: inline-block; transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-primary:hover { background: var(--paper-bright, #ffffff); border-color: var(--paper-bright, #ffffff); box-shadow: 0 10px 28px -10px rgba(201, 255, 87, 0.45); } .ds-btn-primary:hover span { transform: translateX(3px); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 3px solid var(--signal, #c9ff57); outline-offset: 4px; }"
+    },
+    {
+      "name": "Dark Action Button",
+      "kind": "button",
+      "refersTo": "button-dark",
+      "description": "Primary submit and play trigger on mineral paper grounds.",
+      "html": "<button type=\"button\" class=\"ds-btn-dark\">SEND ENQUIRY <span aria-hidden=\"true\">&#x2192;</span></button>",
+      "css": ".ds-btn-dark { display: inline-flex; gap: 0.8rem; align-items: center; justify-content: center; min-height: 50px; padding: 0.85rem 1.35rem; color: var(--paper-bright, #ffffff); background: var(--ink, #11130f); border: 1px solid var(--ink, #11130f); border-radius: 0; font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.045em; text-transform: uppercase; cursor: pointer; transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-dark:hover { color: var(--ink, #11130f); background: var(--signal, #c9ff57); } .ds-btn-dark:active { transform: translateY(1px); } .ds-btn-dark:focus-visible { outline: 3px solid var(--ink, #11130f); outline-offset: 4px; }"
+    },
+    {
+      "name": "Scenario Rail Control",
+      "kind": "button",
+      "refersTo": "sim-control",
+      "description": "Connected zero-radius workbench toggle with inset Lime Signal active bar.",
+      "html": "<div class=\"ds-rail\"><button type=\"button\" class=\"ds-scenario\" aria-pressed=\"false\">Cleared route</button><button type=\"button\" class=\"ds-scenario\" aria-pressed=\"true\">Civilian buffer</button></div>",
+      "css": ".ds-rail { display: inline-grid; grid-template-columns: repeat(2, minmax(150px, 1fr)); } .ds-scenario { min-height: 46px; padding: 0.7rem 1rem; color: var(--ink, #11130f); background: var(--paper-card, rgba(255, 255, 255, 0.56)); border: 1px solid var(--line, rgba(17, 19, 15, 0.2)); border-radius: 0; font-family: var(--font-sans, 'Avenir Next', sans-serif); font-size: 0.9rem; font-weight: 700; cursor: pointer; transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-scenario + .ds-scenario { border-left: 0; } .ds-scenario:hover { background: var(--signal, #c9ff57); border-color: var(--ink, #11130f); } .ds-scenario[aria-pressed=\"true\"] { color: var(--signal, #c9ff57); background: var(--ink, #11130f); border-color: var(--ink, #11130f); box-shadow: inset 0 3px 0 var(--signal, #c9ff57); } .ds-scenario:focus-visible { outline: 3px solid var(--ink, #11130f); outline-offset: 3px; }"
+    },
+    {
+      "name": "Decision Receipt Panel",
+      "kind": "card",
+      "refersTo": "decision-panel",
+      "description": "Outcome-coded simulator instrument card with top accent rule, code chip, and adapter state.",
+      "html": "<aside class=\"ds-receipt\"><p class=\"ds-receipt-kicker\">DECISION RECEIPT</p><span class=\"ds-receipt-source\">Recorded interlock receipt (Go engine)</span><strong class=\"ds-receipt-outcome\">Request held</strong><code class=\"ds-receipt-code\">civilian_proximity</code><p class=\"ds-receipt-reason\">Civilian distance is below the signed minimum separation.</p><div class=\"ds-receipt-adapter\"><span>RECORDED ADAPTER RESPONSE</span><strong>Hold outside civilian buffer</strong></div></aside>",
+      "css": ".ds-receipt { display: flex; flex-direction: column; gap: 0.85rem; max-width: 340px; padding: 1.5rem; color: var(--ink, #11130f); background: var(--paper-card, rgba(255, 255, 255, 0.56)); border: 1px solid var(--line, rgba(17, 19, 15, 0.2)); border-top: 3px solid #9b3020; border-radius: 0; font-family: var(--font-sans, 'Avenir Next', sans-serif); } .ds-receipt-kicker { margin: 0; color: var(--ink-soft, #353930); font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; } .ds-receipt-source { color: var(--ink-soft, #353930); font-size: 0.8rem; } .ds-receipt-outcome { color: #9b3020; font-family: var(--font-display, 'Avenir Next Condensed', sans-serif); font-size: 2.3rem; font-weight: 750; line-height: 1.02; letter-spacing: -0.025em; } .ds-receipt-code { align-self: flex-start; padding: 0.22rem 0.5rem; color: var(--ink, #11130f); background: rgba(17, 19, 15, 0.06); border: 1px solid var(--line, rgba(17, 19, 15, 0.2)); font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: 0.74rem; font-weight: 600; } .ds-receipt-reason { margin: 0; color: var(--ink-soft, #353930); font-size: 0.95rem; line-height: 1.55; } .ds-receipt-adapter { padding: 0.9rem 1rem; background: rgba(17, 19, 15, 0.045); border: 1px solid var(--line, rgba(17, 19, 15, 0.2)); } .ds-receipt-adapter span { display: block; color: var(--ink-soft, #353930); font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; } .ds-receipt-adapter strong { display: block; margin-top: 0.4rem; font-size: 0.95rem; }"
+    },
+    {
+      "name": "Status Block",
+      "kind": "card",
+      "refersTo": "status-block",
+      "description": "Concise current-status ledger callout framed with a 2px Oxide Red top rule.",
+      "html": "<aside class=\"ds-status\"><p class=\"ds-status-kicker\">CURRENT STATUS</p><strong>Development testbed</strong><p class=\"ds-status-copy\">Browser simulations, policy contracts, and recorded runs, working towards deployment on real platforms.</p></aside>",
+      "css": ".ds-status { max-width: 300px; padding: 1.4rem 1.5rem 1.5rem; color: var(--ink, #11130f); background: var(--paper-card, rgba(255, 255, 255, 0.56)); border: 1px solid var(--line, rgba(17, 19, 15, 0.2)); border-top: 2px solid var(--safety, #b83d26); border-radius: 0; font-family: var(--font-sans, 'Avenir Next', sans-serif); } .ds-status-kicker { display: inline-flex; gap: 0.45rem; align-items: center; margin: 0 0 0.65rem; color: var(--safety, #b83d26); font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; } .ds-status-kicker::before { width: 0.42rem; height: 0.42rem; border-radius: 999px; background: var(--safety, #b83d26); content: ''; } .ds-status strong { display: block; font-family: var(--font-display, 'Avenir Next Condensed', sans-serif); font-size: 1.55rem; line-height: 1.05; letter-spacing: -0.02em; } .ds-status-copy { margin: 0.5rem 0 0; color: var(--ink-soft, #353930); font-size: 0.9rem; line-height: 1.5; }"
+    },
+    {
+      "name": "Underline Text Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Zero-radius bottom-ruled field that illuminates to Alabaster White on focus.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-field-label\" for=\"ds-name\">Name</label><input id=\"ds-name\" class=\"ds-field-input\" type=\"text\" placeholder=\"Ada Lovelace\" /></div>",
+      "css": ".ds-field { max-width: 360px; font-family: var(--font-sans, 'Avenir Next', sans-serif); } .ds-field-label { display: block; margin-bottom: 0.45rem; color: var(--ink, #11130f); font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: 0.8rem; font-weight: 700; } .ds-field-input { width: 100%; padding: 0.9rem 0.2rem; color: var(--ink, #11130f); background: transparent; border: 0; border-bottom: 1px solid var(--ink, #11130f); border-radius: 0; font: inherit; transition: border-color 160ms ease, background-color 160ms ease; } .ds-field-input:focus { background: #ffffff; outline: 3px solid var(--ink, #11130f); outline-offset: 2px; }"
+    },
+    {
+      "name": "Header Navigation",
+      "kind": "nav",
+      "refersTo": "header-nav-link",
+      "description": "Dark-bar uppercase monospace navigation with Lime Signal hover and active underline.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Primary\"><a href=\"#\" class=\"ds-nav-link\">ARCHITECTURE</a><a href=\"#\" class=\"ds-nav-link\" aria-current=\"page\">SIMULATOR</a><a href=\"#\" class=\"ds-nav-link\">CONTACT</a></nav>",
+      "css": ".ds-nav { display: inline-flex; gap: 1.75rem; align-items: center; padding: 1rem 1.5rem; color: #ffffff; background: var(--ink, #11130f); } .ds-nav-link { position: relative; color: inherit; font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: 0.73rem; letter-spacing: 0.06em; text-decoration: none; text-transform: uppercase; } .ds-nav-link::after { position: absolute; right: 0; bottom: -0.4rem; left: 0; height: 1px; background: var(--signal, #c9ff57); content: ''; transform: scaleX(0); transform-origin: right; transition: transform 180ms ease; } .ds-nav-link:hover::after, .ds-nav-link[aria-current=\"page\"]::after { transform: scaleX(1); transform-origin: left; } .ds-nav-link[aria-current=\"page\"] { color: var(--signal, #c9ff57); } .ds-nav-link:focus-visible { outline: 3px solid var(--signal, #c9ff57); outline-offset: 4px; }"
+    },
+    {
+      "name": "Evidence Console Disclosure",
+      "kind": "custom",
+      "refersTo": "evidence-disclosure",
+      "description": "Dark drawer row with square + / - toggle that inverts to Lime Signal when expanded.",
+      "html": "<details class=\"ds-console\"><summary><strong>Fleet evidence</strong><span>Inspect recorded Guardians</span></summary><div class=\"ds-console-body\">100 recorded Guardians verified locally against signed receipts.</div></details>",
+      "css": ".ds-console { max-width: 560px; padding: 0 1.5rem; color: #ffffff; background: var(--ink, #11130f); border: 1px solid rgba(255, 255, 255, 0.16); } .ds-console > summary { position: relative; display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: baseline; padding: 1.35rem 2.5rem 1.35rem 0; list-style: none; cursor: pointer; } .ds-console > summary::-webkit-details-marker { display: none; } .ds-console > summary strong { font-family: var(--font-display, 'Avenir Next Condensed', sans-serif); font-size: 1.55rem; letter-spacing: -0.02em; } .ds-console > summary span { color: rgba(255, 255, 255, 0.72); font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: 0.76rem; } .ds-console > summary::after { position: absolute; top: 50%; right: 0; display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; color: var(--signal, #c9ff57); border: 1px solid rgba(255, 255, 255, 0.2); font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: 1rem; line-height: 1; transform: translateY(-50%); content: '+'; transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-console[open] > summary::after { color: var(--ink, #11130f); background: var(--signal, #c9ff57); border-color: var(--signal, #c9ff57); content: '\\2212'; } .ds-console-body { padding: 0 0 1.35rem; color: rgba(255, 255, 255, 0.78); font-family: var(--font-sans, 'Avenir Next', sans-serif); font-size: 0.92rem; border-top: 1px solid rgba(255, 255, 255, 0.14); padding-top: 1rem; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Flight Test Ledger",
+    "overview": "Bounder reads like an aviation flight-test ledger paired with an architectural drafting sheet. Editorial reading bands rest on cool mineral paper separated by 1px hairline rules, while active authority boundaries, the hero frame, and deep evidence consoles drop into deep charcoal olive calibrated for a single high-visibility lime signal. Condensed display headlines carry authority through tight leading and sheer typographic scale rather than decoration, and monospace metadata tracks every timestamp, policy digest, and decision verdict with tabular precision.\n\nAs the visual system evolves from this baseline, it remains calm, architectural, and unhurried. Every colour shift, accent rule, and state transition exists to report a factual condition: whether a policy holds, which boundary fired, whether an evidence feed is live or recorded, and where keyboard focus sits. Decorative bloat, ungrounded cards, and noisy motion stay out so the underlying contract evidence leads every viewport.",
+    "keyCharacteristics": [
+      "Zero-radius architectural geometry with 1px hairline grids and 2px to 4px directional top bars signalling state.",
+      "Dual-polarity pacing: mineral paper for reading and verification ledgers, deep charcoal olive for dark telemetry and evidence consoles.",
+      "High-contrast condensed display typography paired with clean humanist sans prose and explicit cross-platform monospace telemetry.",
+      "Lime signal reserved strictly for primary actions, active interlock boundaries, and dark-surface focus rings.",
+      "Self-hosted static craft: zero third-party font requests, zero browser storage, strict meta CSP, and complete parity across reduced motion, forced-colors, print, and non-WebGL fallbacks."
+    ],
+    "rules": [
+      {
+        "name": "The Rare Signal Rule",
+        "body": "Lime Signal (#c9ff57) stays strictly rationed to primary triggers, active states, interlock lines, and dark-ground focus rings; never use it as a broad reading background or low-contrast text on mineral paper.",
+        "section": "colors"
+      },
+      {
+        "name": "The Contrast-Aware Focus Rule",
+        "body": "Every surface declares --focus-ring explicitly (#11130f on light grounds, #c9ff57 on dark grounds) so keyboard focus always achieves high contrast without specificity overrides.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic Restraint Rule",
+        "body": "Held Crimson (#9b3020), Cleared Forest (#356419), and Oxide Red (#b83d26) appear only when reporting an actual evaluated outcome, protected boundary, or failure; idle, loading, and unavailable states stay neutral.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Telemetry Rule",
+        "body": "All timestamps, step counters, continuity metrics, error codes, and policy dates use font-variant-numeric: tabular-nums so columns align cleanly as live or scrubbed evidence updates.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tight-Lead Parity Rule",
+        "body": "Never alter condensed display line-height below 0.88 without verifying punctuation clearance across both native Avenir Next Condensed and the Bounder Display WOFF2 fallback.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "Reading surfaces, ledger rows, and form containers sit flat with 1px hairlines; reserve drop shadows exclusively for primary framed artifacts, floating overlays, and interactive hover feedback.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep every structural surface, button, input, and disclosure at 0px border-radius; reserve rounding exclusively for 2px keycaps and 999px telemetry status pills.",
+      "Do declare --focus-ring whenever a container switches between light and dark polarity (#11130f on light, #c9ff57 on dark).",
+      "Do wrap all hover-fill rules in @media (hover: hover) so touch taps never leave controls stuck in a hover fill.",
+      "Do enforce font-variant-numeric: tabular-nums on every counter, timestamp, digest index, and metric readout.",
+      "Do preserve forced-colors: active CanvasText overrides on every masked wordmark, status dot, checkbox tick, and legend swatch.",
+      "Do restrict media queries to the nine verified breakpoint widths (1050, 1023, 960, 900, 760, 680, 560, 420, 360px) covered by tests/browser/site.spec.js."
+    ],
+    "donts": [
+      "Don't use Lime Signal (#c9ff57) as text on light paper or as a large page background; its contrast belongs exclusively against Deep Charcoal Olive (#11130f).",
+      "Don't introduce inline style=\"\" attributes, <style> blocks, or external CDN fonts/scripts; strict meta CSP and self-hosted asset discipline forbid them.",
+      "Don't add drop shadows to routine ledger cards, form rows, or interior text blocks; use 1px hairlines and tonal shifts instead.",
+      "Don't redefine --caution (#efc178) in multiple files or drift --ink / --signal away from assets/bounder-mark.svg.",
+      "Don't colour idle, loading, or unavailable verification states with green pass or red fail hues; reserve outcome colours strictly for evaluated receipts.",
+      "Don't ship autonomous animations without a prefers-reduced-motion: reduce off-switch that leaves the resting state composed and legible."
+    ]
+  }
+}

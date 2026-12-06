@@ -3,12 +3,19 @@
   --ink-soft: #353930;
   --paper: #e9ece6;
   --paper-bright: #ffffff;
+  --paper-card: rgba(255, 255, 255, 0.56);
+  --surface-dark-2: #181b17;
+  --surface-dark-3: #20241e;
   --signal: #c9ff57;
   --safety: #b83d26;
   --line: rgba(17, 19, 15, 0.2);
+  --line-strong: rgba(17, 19, 15, 0.34);
   --line-light: rgba(255, 255, 255, 0.2);
   --content: 1180px;
   --focus-ring: var(--signal);
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-surface: background-color 160ms var(--ease-out-expo), color 160ms var(--ease-out-expo), border-color 160ms var(--ease-out-expo);
+  --shadow-frame: 0 24px 60px -22px rgba(17, 19, 15, 0.32), 0 4px 16px -4px rgba(17, 19, 15, 0.14);
   --font-sans: "Avenir Next", Avenir, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif;
   /* Avenir Next Condensed is the tuned face. Systems without it (Windows, Android,
      Linux) get the self-hosted condensed fallback below rather than a wide Arial or
@@ -47,10 +54,37 @@ body {
   margin: 0;
   color: var(--ink);
   background: var(--paper);
+  caret-color: var(--ink);
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  color: var(--ink);
+  background: var(--signal);
+}
+
+.section-safety ::selection {
+  color: var(--signal);
+  background: var(--ink);
+}
+
+.section-dark,
+.cta,
+.site-footer,
+.error-page {
+  caret-color: var(--signal);
+}
+
+time,
+code,
+.step-index,
+.continuity-metrics dd,
+.error-code,
+.policy-aside > p:last-child {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Display headings share their lines out evenly, and running text avoids a lone last word.
@@ -138,7 +172,7 @@ button, a {
 .js [data-reveal] {
   opacity: 0;
   transform: translateY(14px);
-  transition: opacity 700ms ease, transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: opacity 580ms var(--ease-out-expo), transform 620ms var(--ease-out-expo);
   will-change: opacity, transform;
 }
 
@@ -148,19 +182,60 @@ button, a {
   will-change: auto;
 }
 
+/* Cascaded entry for rhythmic grid groups once their parent container reveals. */
+.js .architecture-flow[data-reveal] > li,
+.js .principle-grid[data-reveal] > article,
+.js .application-list[data-reveal] > article {
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 520ms var(--ease-out-expo),
+    transform 560ms var(--ease-out-expo),
+    background-color 220ms var(--ease-out-expo);
+}
+
+.js .architecture-flow[data-reveal].is-revealed > li,
+.js .principle-grid[data-reveal].is-revealed > article,
+.js .application-list[data-reveal].is-revealed > article {
+  opacity: 1;
+  transform: none;
+}
+
+.js [data-reveal].is-revealed > :nth-child(2) { transition-delay: 55ms; }
+.js [data-reveal].is-revealed > :nth-child(3) { transition-delay: 110ms; }
+.js [data-reveal].is-revealed > :nth-child(4) { transition-delay: 165ms; }
+
+/* Visually clipped until focused so the skip link never bleeds into scrolled captures
+   or above-viewport painting layers while remaining instantly reachable by keyboard. */
 .skip-link {
   position: fixed;
   top: 1rem;
   left: 1rem;
   z-index: 1000;
-  padding: 0.75rem 1rem;
+  padding: 0.75rem 1.05rem;
   color: var(--ink);
   background: var(--signal);
-  transform: translateY(-200%);
+  border: 1px solid var(--ink);
+  box-shadow: 0 12px 28px -8px rgba(17, 19, 15, 0.35);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transform: translateY(-160%);
+  opacity: 0;
+  pointer-events: none;
+  clip-path: inset(50%);
+  transition: transform 220ms var(--ease-out-expo), opacity 160ms ease;
 }
 
-.skip-link:focus {
+.skip-link:focus,
+.skip-link:focus-visible {
   transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+  clip-path: none;
 }
 
 .site-header {
@@ -182,6 +257,13 @@ button, a {
   align-items: center;
   color: inherit;
   text-decoration: none;
+  transition: opacity 180ms ease;
+}
+
+@media (hover: hover) {
+  .wordmark:hover {
+    opacity: 0.82;
+  }
 }
 
 .brand-lockup {
@@ -298,8 +380,9 @@ a[target="_blank"]::after {
 .hero-scrim {
   z-index: -2;
   background:
-    linear-gradient(90deg, rgba(10, 12, 9, 0.92) 0%, rgba(10, 12, 9, 0.62) 52%, rgba(10, 12, 9, 0.24) 100%),
-    linear-gradient(0deg, rgba(10, 12, 9, 0.75) 0%, rgba(10, 12, 9, 0) 42%);
+    radial-gradient(ellipse 68% 72% at 22% 52%, rgba(10, 12, 9, 0.56) 0%, transparent 72%),
+    linear-gradient(90deg, rgba(10, 12, 9, 0.94) 0%, rgba(10, 12, 9, 0.66) 52%, rgba(10, 12, 9, 0.28) 100%),
+    linear-gradient(0deg, rgba(10, 12, 9, 0.82) 0%, rgba(10, 12, 9, 0) 44%);
 }
 
 /* Survey grid: the boundary, made faintly visible across the frame. */
@@ -378,7 +461,11 @@ a[target="_blank"]::after {
 
 /* Beat 3 — approach, and the boundary it meets. */
 .js .hero-interlock.is-armed .il-vector { animation: il-draw-vector 700ms cubic-bezier(0.3, 0.85, 0.2, 1) 1950ms backwards; }
-.js .hero-interlock.is-armed .il-gate { animation: il-fade 400ms ease 2550ms backwards; }
+.js .hero-interlock.is-armed .il-gate {
+  animation:
+    il-fade 400ms ease 2550ms backwards,
+    il-gate-breathe 4200ms ease-in-out 5200ms infinite;
+}
 
 /* Beat 4 — held. It stops at the line before anything is refused. */
 .js .hero-interlock.is-armed .il-held {
@@ -415,6 +502,10 @@ a[target="_blank"]::after {
 @keyframes il-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @keyframes il-fade { from { opacity: 0; } }
 @keyframes il-pop { from { opacity: 0; transform: scale(0.6); } }
+@keyframes il-gate-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
 
 .hero-content {
   position: relative;
@@ -471,14 +562,26 @@ a[target="_blank"]::after {
   align-items: center;
   justify-content: center;
   min-height: 50px;
-  padding: 0.85rem 1.25rem;
+  padding: 0.85rem 1.35rem;
   border: 1px solid transparent;
   font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.045em;
   text-decoration: none;
   text-transform: uppercase;
+  cursor: pointer;
+  transition: var(--t-surface), transform 160ms var(--ease-out-expo), box-shadow 200ms var(--ease-out-expo);
+}
+
+.button > span[aria-hidden="true"],
+.text-link > span[aria-hidden="true"] {
+  display: inline-block;
+  transition: transform 200ms var(--ease-out-expo);
+}
+
+.button:active {
+  transform: translateY(1px);
 }
 
 .button-primary {
@@ -487,19 +590,30 @@ a[target="_blank"]::after {
   border-color: var(--signal);
 }
 
-.button-primary:hover {
-  background: white;
-  border-color: white;
+@media (hover: hover) {
+  .button-primary:hover {
+    background: var(--paper-bright);
+    border-color: var(--paper-bright);
+    box-shadow: 0 10px 28px -10px rgba(201, 255, 87, 0.45);
+  }
+
+  .button:hover > span[aria-hidden="true"],
+  .text-link:hover > span[aria-hidden="true"] {
+    transform: translateX(3px);
+  }
 }
 
 .button-secondary {
   color: white;
-  border-color: rgba(255, 255, 255, 0.6);
+  border-color: rgba(255, 255, 255, 0.56);
 }
 
-.button-secondary:hover {
-  color: var(--ink);
-  background: white;
+@media (hover: hover) {
+  .button-secondary:hover {
+    color: var(--ink);
+    background: white;
+    border-color: white;
+  }
 }
 
 .text-link {
@@ -510,9 +624,21 @@ a[target="_blank"]::after {
   font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.045em;
+  text-decoration-thickness: 1px;
   text-underline-offset: 0.35rem;
   text-transform: uppercase;
+  transition: color 180ms ease;
+}
+
+@media (hover: hover) {
+  .text-link:hover {
+    color: var(--signal);
+  }
+
+  .text-link.dark:hover {
+    color: var(--safety);
+  }
 }
 
 .text-link.dark {
@@ -539,33 +665,86 @@ a[target="_blank"]::after {
   height: auto;
   aspect-ratio: 16 / 9;
   background: var(--ink);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-frame);
   color-scheme: dark;
 }
 
 .explainer-film figcaption {
-  margin-top: 1rem;
+  margin-top: 1.15rem;
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
 }
 
 .explainer-transcript {
-  margin-top: 2rem;
+  margin-top: 1.75rem;
+  border-top: 1px solid var(--line);
 }
 
 .explainer-transcript summary {
-  width: fit-content;
+  display: inline-flex;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.85rem 0;
   cursor: pointer;
-  font-weight: 600;
-  text-underline-offset: 0.25em;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  list-style: none;
+  transition: color 160ms ease;
 }
 
-.explainer-transcript summary:hover {
-  text-decoration: underline;
+.explainer-transcript summary::-webkit-details-marker {
+  display: none;
+}
+
+.explainer-transcript summary::before {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border: 1px solid var(--line-strong);
+  font-size: 0.9rem;
+  line-height: 1;
+  content: "+";
+  transition: var(--t-surface);
+}
+
+.explainer-transcript[open] summary::before {
+  color: var(--signal);
+  background: var(--ink);
+  border-color: var(--ink);
+  content: "−";
+}
+
+@media (hover: hover) {
+  .explainer-transcript summary:hover::before {
+    color: var(--ink);
+    background: var(--signal);
+    border-color: var(--ink);
+  }
 }
 
 .explainer-transcript-copy {
-  max-width: 70ch;
-  margin-top: 1.5rem;
+  max-width: 68ch;
+  margin-top: 0.75rem;
+  padding: 0.25rem 0 0.5rem 1.5rem;
+  border-left: 2px solid var(--line-strong);
+  color: var(--ink-soft);
+}
+
+.explainer-transcript-copy p:first-child {
+  margin-top: 0;
+}
+
+.explainer-transcript-copy p:last-child {
+  margin-bottom: 0;
 }
 
 .section-label {
@@ -622,21 +801,41 @@ a[target="_blank"]::after {
 }
 
 .status-block {
-  padding: 1.4rem 0 0 1.4rem;
+  padding: 1.45rem 1.5rem 1.55rem;
+  background: var(--paper-card);
+  border: 1px solid var(--line);
   border-top: 3px solid var(--safety);
-  border-left: 1px solid var(--line);
+}
+
+.status-block .status-kicker {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--safety);
+}
+
+.status-block .status-kicker::before {
+  width: 0.45rem;
+  height: 0.45rem;
+  background: var(--safety);
+  border-radius: 50%;
+  content: "";
 }
 
 .status-block strong {
   display: block;
-  margin: 0.8rem 0 0.3rem;
-  font-size: 1.15rem;
+  margin: 0.75rem 0 0.4rem;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
 }
 
 .status-block p:last-child {
   margin: 0;
   color: var(--ink-soft);
   font-size: 0.9rem;
+  line-height: 1.55;
 }
 
 .section-dark {
@@ -650,8 +849,10 @@ a[target="_blank"]::after {
   overflow: hidden;
 }
 
-/* Faint technical substrate: gives the flat ink panels depth without competing for attention. */
-.section-dark::before {
+/* Faint technical substrate shared across dark panels, the closing CTA, and 404. */
+.section-dark::before,
+.cta::before,
+.error-page::before {
   position: absolute;
   inset: 0;
   background-image:
@@ -662,6 +863,15 @@ a[target="_blank"]::after {
   -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(0, 0, 0, 0.9), transparent 78%);
   pointer-events: none;
   content: "";
+}
+
+.cta::before,
+.error-page::before {
+  background-image:
+    linear-gradient(rgba(201, 255, 87, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(201, 255, 87, 0.07) 1px, transparent 1px);
+  mask-image: radial-gradient(ellipse 72% 70% at 80% 35%, rgba(0, 0, 0, 0.88), transparent 76%);
+  -webkit-mask-image: radial-gradient(ellipse 72% 70% at 80% 35%, rgba(0, 0, 0, 0.88), transparent 76%);
 }
 
 /* The substrate is positioned, so in-flow content needs a layer of its own to sit above it. */
@@ -729,8 +939,9 @@ a[target="_blank"]::after {
   grid-template-rows: auto auto 1fr;
   gap: 1.5rem;
   min-height: 290px;
-  padding: 1.5rem 1.5rem 2rem;
+  padding: 1.65rem 1.5rem 2.1rem;
   border-right: 1px solid var(--line-light);
+  transition: background-color 220ms var(--ease-out-expo);
 }
 
 .architecture-flow li:first-child {
@@ -741,13 +952,24 @@ a[target="_blank"]::after {
   border-right: 0;
 }
 
+@media (hover: hover) {
+  .architecture-flow li:hover {
+    background: rgba(201, 255, 87, 0.045);
+  }
+
+  .architecture-flow li:hover .step-index {
+    color: var(--signal);
+  }
+}
+
 .step-index {
   display: block;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.48);
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.1em;
+  transition: color 180ms ease;
 }
 
 .step-icon {
@@ -756,13 +978,17 @@ a[target="_blank"]::after {
 
 .architecture-flow h3 {
   margin: 0 0 0.7rem;
-  font-size: 1.5rem;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
 }
 
 .architecture-flow p {
   margin: 0;
-  color: rgba(255, 255, 255, 0.65);
-  font-size: 0.92rem;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.94rem;
+  line-height: 1.6;
 }
 
 .principle-grid {
@@ -773,8 +999,9 @@ a[target="_blank"]::after {
 }
 
 .principle-grid article {
-  padding: 2rem 1.6rem 2.3rem;
+  padding: 2.15rem 1.65rem 2.4rem;
   border-right: 1px solid var(--line);
+  transition: background-color 220ms var(--ease-out-expo);
 }
 
 .principle-grid article:first-child {
@@ -785,19 +1012,29 @@ a[target="_blank"]::after {
   border-right: 0;
 }
 
+@media (hover: hover) {
+  .principle-grid article:hover {
+    background: var(--paper-card);
+  }
+}
+
 .principle-mark {
   color: var(--safety);
 }
 
 .principle-grid h3 {
-  margin: 2rem 0 0.7rem;
-  font-size: 1.15rem;
+  margin: 1.85rem 0 0.65rem;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
 .principle-grid p {
   margin: 0;
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
+  line-height: 1.58;
 }
 
 /* The principle grid and the application list each close with their own rule, so these
@@ -876,7 +1113,13 @@ a[target="_blank"]::after {
 
 .continuity[data-state="verified"] .continuity-state::before {
   background: var(--ink);
-  box-shadow: 0 0 0 4px rgba(17, 19, 15, 0.12);
+  box-shadow: 0 0 0 4px rgba(17, 19, 15, 0.14);
+  animation: live-dot-pulse 2600ms ease-in-out infinite;
+}
+
+@keyframes live-dot-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(17, 19, 15, 0.16); }
+  50% { box-shadow: 0 0 0 7px rgba(17, 19, 15, 0.04); }
 }
 
 .continuity[data-state="unavailable"] .continuity-state::before {
@@ -1032,10 +1275,18 @@ a[target="_blank"]::after {
 .continuity-links a {
   font-family: var(--font-mono);
   text-wrap: balance;
-  font-size: 0.72rem;
+  font-size: 0.73rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  text-underline-offset: 0.25rem;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.28rem;
+  transition: color 160ms ease;
+}
+
+@media (hover: hover) {
+  .continuity-links a:hover {
+    color: var(--safety);
+  }
 }
 
 .home-simulator {
@@ -1077,7 +1328,8 @@ a[target="_blank"]::after {
   width: 100%;
   height: 980px;
   background: var(--ink);
-  border: 1px solid var(--line-light);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 32px 72px -28px rgba(0, 0, 0, 0.65);
 }
 
 /* Replaces the frame when the embedded simulator cannot load (site.js). */
@@ -1103,12 +1355,13 @@ a[target="_blank"]::after {
 .guardian-pattern {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 0.82fr);
-  gap: clamp(2rem, 6vw, 6rem);
+  gap: clamp(2rem, 6vw, 5rem);
   align-items: end;
   /* No bottom rule: the application list below opens with its own. */
-  margin: 3rem 0 2rem;
-  padding: 2.4rem 0;
-  border-top: 1px solid var(--line);
+  margin: 3rem 0 2.25rem;
+  padding: clamp(1.75rem, 3.5vw, 2.6rem);
+  background: var(--paper-card);
+  border: 1px solid var(--line);
 }
 
 .guardian-pattern-lines {
@@ -1149,15 +1402,22 @@ a[target="_blank"]::after {
   /* Rows stay at their content height when a taller neighbour stretches the card. */
   align-content: start;
   column-gap: 1.2rem;
-  padding: 2.2rem 2.2rem 2.2rem 0;
+  padding: 2.25rem 2.2rem 2.25rem 0;
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
+  transition: background-color 220ms var(--ease-out-expo);
 }
 
 .application-list article:nth-child(even) {
   padding-right: 0;
   padding-left: 2.2rem;
   border-right: 0;
+}
+
+@media (hover: hover) {
+  .application-list article:hover {
+    background: var(--paper-card);
+  }
 }
 
 .application-mark {
@@ -1168,7 +1428,10 @@ a[target="_blank"]::after {
 
 .application-list h3 {
   margin: 0 0 0.5rem;
-  font-size: 1.35rem;
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
 .application-list article > p:last-child {
@@ -1177,6 +1440,7 @@ a[target="_blank"]::after {
 }
 
 .section-safety {
+  position: relative;
   display: grid;
   grid-template-columns: 180px minmax(0, 1fr) minmax(320px, 0.8fr);
   gap: 2rem;
@@ -1185,38 +1449,49 @@ a[target="_blank"]::after {
   padding-right: max(1.5rem, calc((100vw - var(--content)) / 2));
   padding-left: max(1.5rem, calc((100vw - var(--content)) / 2));
   color: white;
-  background: var(--safety);
+  background:
+    radial-gradient(ellipse 75% 90% at 12% 10%, rgba(255, 255, 255, 0.08) 0%, transparent 65%),
+    linear-gradient(180deg, #b83d26 0%, #a5341f 100%);
 }
 
 .section-safety .section-label {
-  color: white;
+  color: rgba(255, 255, 255, 0.92);
 }
 
 .section-safety p {
   max-width: 650px;
+  color: rgba(255, 255, 255, 0.92);
   font-size: 1.1rem;
 }
 
 .section-safety ul {
   margin: 0;
   padding: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.5);
+  border-top: 1px solid rgba(255, 255, 255, 0.42);
   list-style: none;
 }
 
 .section-safety li {
-  padding: 1rem 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.5);
-  font-size: 0.9rem;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.42);
+  font-size: 0.94rem;
+  line-height: 1.55;
 }
 
 .cta {
+  position: relative;
   width: 100%;
   max-width: none;
   padding-right: max(1.5rem, calc((100vw - var(--content)) / 2));
   padding-left: max(1.5rem, calc((100vw - var(--content)) / 2));
   color: white;
   background: var(--ink);
+  overflow: hidden;
+}
+
+.cta > * {
+  position: relative;
+  z-index: 1;
 }
 
 .cta h2 {
@@ -1254,7 +1529,18 @@ a[target="_blank"]::after {
 
 .secondary-nav {
   display: flex;
-  gap: 1.2rem;
+  gap: 1.35rem;
+}
+
+.secondary-nav a {
+  position: relative;
+  transition: color 160ms ease;
+}
+
+@media (hover: hover) {
+  .secondary-nav a:hover {
+    color: var(--signal);
+  }
 }
 
 .copyright {
@@ -1350,9 +1636,20 @@ a[target="_blank"]::after {
 }
 
 .contact-context li {
-  padding: 1rem 0;
+  position: relative;
+  padding: 1rem 0 1rem 1.25rem;
   border-bottom: 1px solid var(--line);
   color: var(--ink-soft);
+}
+
+.contact-context li::before {
+  position: absolute;
+  top: 1.48rem;
+  left: 0;
+  width: 0.42rem;
+  height: 0.42rem;
+  background: var(--safety);
+  content: "";
 }
 
 .contact-context p {
@@ -1363,7 +1660,17 @@ a[target="_blank"]::after {
 .contact-context a,
 .policy-body a,
 .form-consent a {
-  text-underline-offset: 0.2rem;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24rem;
+  transition: color 160ms ease;
+}
+
+@media (hover: hover) {
+  .contact-context a:hover,
+  .policy-body a:hover,
+  .form-consent a:hover {
+    color: var(--safety);
+  }
 }
 
 .contact-form-wrap {
@@ -1372,7 +1679,7 @@ a[target="_blank"]::after {
 }
 
 .form-field {
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.65rem;
 }
 
 .form-field label,
@@ -1387,18 +1694,19 @@ a[target="_blank"]::after {
 .form-field input,
 .form-field textarea {
   width: 100%;
-  padding: 0.9rem 0;
+  padding: 0.9rem 0.2rem;
   color: var(--ink);
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--ink);
   border-radius: 0;
   font: inherit;
+  transition: border-color 160ms ease, background-color 160ms ease;
 }
 
 .form-field textarea {
   min-height: 170px;
-  padding: 0.9rem;
+  padding: 0.95rem 1rem;
   border: 1px solid var(--ink);
   resize: vertical;
 }
@@ -1410,19 +1718,51 @@ a[target="_blank"]::after {
   outline-offset: 2px;
 }
 
+.form-field input:user-invalid,
+.form-field textarea:user-invalid {
+  border-color: var(--safety);
+}
+
 .form-consent {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0.7rem;
+  gap: 0.8rem;
   align-items: start;
   margin: 1.8rem 0;
 }
 
 .form-consent input {
-  width: 1.2rem;
-  height: 1.2rem;
-  margin-top: 0.1rem;
-  accent-color: var(--ink);
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.12rem 0 0;
+  background: transparent;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.form-consent input::before {
+  width: 0.65rem;
+  height: 0.65rem;
+  background: var(--signal);
+  clip-path: polygon(14% 48%, 0 62%, 40% 100%, 100% 18%, 85% 5%, 38% 72%);
+  transform: scale(0);
+  transition: transform 140ms var(--ease-out-expo);
+  content: "";
+}
+
+.form-consent input:checked {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.form-consent input:checked::before {
+  transform: scale(1);
 }
 
 .form-consent label {
@@ -1509,10 +1849,12 @@ a[target="_blank"]::after {
   position: sticky;
   top: 2rem;
   align-self: start;
+  padding-top: 1rem;
+  border-top: 2px solid var(--ink);
 }
 
 .policy-aside > p:last-child {
-  margin-top: 2rem;
+  margin-top: 1.5rem;
   color: var(--ink-soft);
   font-family: var(--font-mono);
   font-size: 0.8rem;
@@ -1523,7 +1865,7 @@ a[target="_blank"]::after {
 }
 
 .policy-lead {
-  margin: 0 0 4rem;
+  margin: 0 0 3.5rem;
   padding-bottom: 2rem;
   border-bottom: 1px solid var(--line);
   color: var(--ink-soft);
@@ -1531,10 +1873,19 @@ a[target="_blank"]::after {
 }
 
 .policy-body h2 {
-  margin: 3.2rem 0 0.8rem;
+  margin: 3rem 0 0.85rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--line);
   font-family: var(--font-display);
-  font-size: 1.6rem;
-  line-height: 1.2;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.policy-body h2:first-of-type {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .policy-body p {
@@ -1549,13 +1900,16 @@ a[target="_blank"]::after {
 }
 
 .error-page {
+  position: relative;
   min-height: 100vh;
   color: white;
   background: var(--ink);
+  overflow: hidden;
 }
 
 .error-main {
   position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1678,9 +2032,9 @@ a[target="_blank"]::after {
 }
 
 @media (max-width: 680px) {
-  /* Two rows on every page: the wordmark, then the links in one row beneath it. Five links
-     do not fit a phone's width, so the row scrolls sideways and fades at its trailing edge
-     rather than wrapping into a ragged second line. */
+  /* Two rows on every page: the wordmark, then the links in one row beneath it. Compact
+     spacing fits all five links cleanly on standard 390px phones; narrower widths scroll
+     sideways with scroll-padding and edge fades instead of slicing a word mid-letter. */
   .site-header {
     flex-direction: column;
     align-items: stretch;
@@ -1691,24 +2045,20 @@ a[target="_blank"]::after {
   .header-nav {
     display: flex;
     flex-wrap: nowrap;
-    gap: 0 1.1rem;
-    /* Room past the last link so it can scroll clear of the fade. */
-    padding-right: 2.5rem;
+    gap: 0 0.55rem;
+    padding-right: 0;
     overflow-x: auto;
     overscroll-behavior-x: contain;
+    scroll-padding-inline: 1rem;
     scrollbar-width: none;
     text-align: left;
-    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 2.5rem), transparent 100%);
-    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 2.5rem), transparent 100%);
   }
 
-  /* Once the row is scrolled, its leading edge fades too, so a clipped link never ends in a
-     hard cut. Gated on scroll timelines: without one, a durationless animation would sit on
-     its last frame and fade the first link permanently. Others keep the trailing fade only. */
+  /* Fade edges only when the nav actually scrolls on narrow viewports (e.g. 320px). */
   @supports (animation-timeline: scroll()) {
     .header-nav {
-      mask-image: linear-gradient(90deg, transparent 0, #000 var(--nav-fade-start), #000 calc(100% - 2.5rem), transparent 100%);
-      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--nav-fade-start), #000 calc(100% - 2.5rem), transparent 100%);
+      mask-image: linear-gradient(90deg, transparent 0, #000 var(--nav-fade-start), #000 100%);
+      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--nav-fade-start), #000 100%);
       animation: nav-fade-start linear both;
       animation-timeline: scroll(self inline);
     }
@@ -1724,6 +2074,8 @@ a[target="_blank"]::after {
     align-items: center;
     justify-content: flex-start;
     min-height: 44px;
+    font-size: 0.61rem;
+    letter-spacing: 0.02em;
   }
 
   /* Inside the 44px target, clear of the header's bottom rule, and not clipped by the
@@ -1905,8 +2257,17 @@ a[target="_blank"]::after {
 
   /* The interlock's resting state is already the resolved frame, so suppressing the
      animation leaves the composition intact rather than empty. */
-  .hero-interlock * {
+  .hero-interlock *,
+  .continuity-state::before {
     animation: none !important;
+  }
+
+  .js .architecture-flow[data-reveal] > li,
+  .js .principle-grid[data-reveal] > article,
+  .js .application-list[data-reveal] > article {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 }
 
@@ -1923,6 +2284,9 @@ a[target="_blank"]::after {
 @media (forced-colors: active) {
   .brand-lockup,
   .interior-page:not(.simulator-page) .site-header .brand-lockup,
+  .status-block .status-kicker::before,
+  .contact-context li::before,
+  .form-consent input:checked::before,
   .continuity .continuity-state::before,
   .continuity[data-state] .continuity-state::before,
   .continuity-recorded-caption::before,
