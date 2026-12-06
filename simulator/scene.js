@@ -64,9 +64,196 @@ const sceneAuditRequested = () => {
   }
 };
 
+// Deterministic procedural textures for the architectural maquette: zero network fetches,
+// tiny GPU footprint, and stable across renders.
+const createProceduralTextures = () => {
+  const makeCanvas = (width, height, draw) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    draw(canvas.getContext("2d"), width, height);
+    return canvas;
+  };
+  const makeRng = (state) => () => ((state = (state * 16807) % 2147483647) - 1) / 2147483646;
+  const repeating = (canvas, repeatX, repeatY) => {
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(repeatX, repeatY);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    return texture;
+  };
+  // Neutral near-white grain bases preserve each material's calibrated sunlit colour under
+  // Three.js linear albedo multiplication while adding tactile architectural surface relief.
+  const makeGrain = (seed, { base, light, dark, count, size, repeat, extra }) => repeating(
+    makeCanvas(128, 128, (ctx, w, h) => {
+      const rand = makeRng(seed);
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < count; i += 1) {
+        ctx.fillStyle = rand() > 0.5 ? light : dark;
+        ctx.fillRect(rand() * w, rand() * h, size[0] + rand() * size[1], size[0] + rand() * size[2]);
+      }
+      extra?.(ctx, w, h);
+    }),
+    repeat[0],
+    repeat[1]
+  );
+
+  const grass = makeGrain(101, {
+    base: "#f5f7f2", light: "rgba(255,255,250,0.22)", dark: "rgba(72,96,56,0.09)",
+    count: 650, size: [2, 4, 4], repeat: [10, 8]
+  });
+  const asphalt = makeGrain(211, {
+    base: "#f2f3f2", light: "rgba(255,255,255,0.18)", dark: "rgba(20,24,22,0.12)",
+    count: 900, size: [1.5, 2, 2], repeat: [10, 1],
+    extra: (ctx, w, h) => {
+      ctx.fillStyle = "rgba(255,255,255,0.08)";
+      ctx.fillRect(0, h * 0.24, w, h * 0.08);
+      ctx.fillRect(0, h * 0.68, w, h * 0.08);
+    }
+  });
+  const plaster = makeGrain(307, {
+    base: "#f7f6f3", light: "rgba(255,255,255,0.14)", dark: "rgba(30,28,24,0.055)",
+    count: 520, size: [2, 5, 3], repeat: [2, 2],
+    extra: (ctx, w, h) => {
+      ctx.strokeStyle = "rgba(30,28,24,0.05)";
+      for (let y = 16; y < h; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    }
+  });
+  const roof = makeGrain(409, {
+    base: "#f5f3ef", light: "rgba(255,255,255,0.08)", dark: "rgba(0,0,0,0.05)",
+    count: 200, size: [2, 1, 0.5], repeat: [3, 2],
+    extra: (ctx, w, h) => {
+      for (let x = 0; x < w; x += 8) {
+        ctx.fillStyle = "rgba(17,19,15,0.1)"; ctx.fillRect(x, 0, 1.5, h);
+        ctx.fillStyle = "rgba(255,255,255,0.12)"; ctx.fillRect(x + 2, 0, 1, h);
+      }
+      ctx.fillStyle = "rgba(17,19,15,0.055)";
+      for (let y = 0; y < h; y += 16) ctx.fillRect(0, y, w, 1);
+    }
+  });
+
+  // Ground-anchored vertical safety curtain: smooth luminance fade to zero at top so no
+  // floating rim cuts across distant rooftops. Three.js alphaMap samples the green channel.
+  const boundaryWall = new THREE.CanvasTexture(makeCanvas(64, 256, (ctx, w, h) => {
+    const gradient = ctx.createLinearGradient(0, h, 0, 0);
+    gradient.addColorStop(0, "#f0f0f0");
+    gradient.addColorStop(0.14, "#686868");
+    gradient.addColorStop(0.55, "#242424");
+    gradient.addColorStop(1, "#000000");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#585858";
+    for (let y = h - 22; y > 64; y -= 28) ctx.fillRect(0, y, w, 1.2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, h - 4, w, 4);
+  }));
+  boundaryWall.wrapS = THREE.RepeatWrapping;
+  boundaryWall.wrapT = THREE.ClampToEdgeWrapping;
+  boundaryWall.repeat.set(6, 1);
+
+  // Aviation-chart grid for the altitude ceiling plane (greyscale luminance for alphaMap).
+  const ceilingGrid = new THREE.CanvasTexture(makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#222222";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#888888";
+    ctx.lineWidth = 1.5;
+    for (let p = 0; p <= w; p += 32) {
+      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(w, p); ctx.stroke();
+    }
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, w - 4, h - 4);
+  }));
+
+  // Segmented precision reticle for the Bounder interlock outer halo (greyscale for alphaMap).
+  const reticleRing = new THREE.CanvasTexture(makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, w, h);
+    const cx = w / 2, cy = h / 2;
+    for (let i = 0; i < 24; i += 1) {
+      const a = (i / 24) * Math.PI * 2;
+      const major = i % 6 === 0;
+      ctx.strokeStyle = major ? "#ffffff" : "#c0c0c0";
+      ctx.lineWidth = major ? 4.5 : 2.2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * (major ? 90 : 102), cy + Math.sin(a) * (major ? 90 : 102));
+      ctx.lineTo(cx + Math.cos(a) * 120, cy + Math.sin(a) * 120);
+      ctx.stroke();
+    }
+  }));
+
+  // Soft radial contact-AO pad: grounds buildings, trees and vehicles in both Standard and
+  // Low-Power (shadowless) modes at one instanced draw call total.
+  const contactAO = new THREE.CanvasTexture(makeCanvas(64, 64, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, w * 0.14, w / 2, h / 2, w * 0.5);
+    g.addColorStop(0, "rgba(17,22,15,0.42)");
+    g.addColorStop(0.65, "rgba(17,22,15,0.16)");
+    g.addColorStop(1, "rgba(17,22,15,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }));
+
+  // Soft warm radial glow for dusk street lamps.
+  const lampHalo = new THREE.CanvasTexture(makeCanvas(64, 64, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+    g.addColorStop(0, "rgba(255,232,160,0.92)");
+    g.addColorStop(0.32, "rgba(255,212,115,0.38)");
+    g.addColorStop(1, "rgba(255,200,90,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }));
+  lampHalo.colorSpace = THREE.SRGBColorSpace;
+
+  return { grass, asphalt, plaster, roof, boundaryWall, ceilingGrid, reticleRing, contactAO, lampHalo };
+};
+
+// Vertex-coloured atmospheric sky dome (zero textures, 1 draw call, works identically in Low Power).
+const createSkyDome = (scene) => {
+  const geometry = new THREE.SphereGeometry(92, 24, 14);
+  const positions = geometry.attributes.position;
+  const colours = new Float32Array(positions.count * 3);
+  geometry.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })
+  );
+  mesh.renderOrder = -1;
+  scene.add(mesh);
+  const zenith = new THREE.Color();
+  const horizon = new THREE.Color();
+  const scratch = new THREE.Color();
+  return (zenithHex, horizonHex) => {
+    zenith.set(zenithHex);
+    horizon.set(horizonHex);
+    const attr = geometry.attributes.color;
+    for (let i = 0; i < positions.count; i += 1) {
+      const t = Math.pow(THREE.MathUtils.clamp(positions.getY(i) / 72, 0, 1), 0.65);
+      scratch.copy(horizon).lerp(zenith, t);
+      attr.setXYZ(i, scratch.r, scratch.g, scratch.b);
+    }
+    attr.needsUpdate = true;
+  };
+};
+
 // Illustrative geometry only. Recorded evidence, never geometry, owns the outcome.
 export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
+  const textures = createProceduralTextures();
+  const updateSkyDome = createSkyDome(scene);
+  updateSkyDome("#79b0ce", "#d6e9ee");
   const instances = createInstanceBatches(scene);
+  const unitPlane = new THREE.PlaneGeometry(1, 1);
+  const contactShadowMaterial = new THREE.MeshBasicMaterial({
+    map: textures.contactAO,
+    transparent: true,
+    depthWrite: false
+  });
+  const addContactShadow = (x, z, width, depth, y = -0.04) => {
+    instances.add("contact-ao", unitPlane, contactShadowMaterial, composeMatrix(x, y, z, { rotationX: -Math.PI / 2, scaleX: width, scaleY: depth }));
+  };
   const hemisphere = new THREE.HemisphereLight(0xe9f7ff, 0x5b6749, 2.15);
   scene.add(hemisphere);
   const sun = new THREE.DirectionalLight(0xfff1cf, 3.1);
@@ -78,12 +265,21 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
   sun.shadow.camera.top = 18;
   sun.shadow.camera.bottom = -18;
   sun.shadow.bias = -0.00035;
+  sun.shadow.normalBias = 0.035;
   scene.add(sun);
+  // Subtle cool sky rim light opposite the sun: separates roofs, trees and drone silhouettes
+  // without casting a second shadow map.
+  const rimLight = new THREE.DirectionalLight(0xcfe5f5, 0.52);
+  rimLight.position.set(16, 11, -15);
+  scene.add(rimLight);
 
   // The countryside disc runs far past the fog's far distance, so no camera pose can see its edge.
+  const countrysideTexture = textures.grass.clone();
+  countrysideTexture.needsUpdate = true;
+  countrysideTexture.repeat.set(36, 36);
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(160, 64),
-    new THREE.MeshStandardMaterial({ color: new THREE.Color("#789267"), roughness: 1 })
+    new THREE.MeshStandardMaterial({ color: new THREE.Color("#789267"), map: countrysideTexture, roughness: 1 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.11;
@@ -99,25 +295,30 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
     return mesh;
   };
 
-  const grassMaterial = new THREE.MeshStandardMaterial({ color: "#90aa72", roughness: 1 });
+  const grassMaterial = new THREE.MeshStandardMaterial({ color: "#90aa72", map: textures.grass, roughness: 0.98 });
   plane(WORLD_BOUNDS.width, WORLD_BOUNDS.depth, 0, 0, grassMaterial, -0.08);
 
-  const roadMaterial = new THREE.MeshStandardMaterial({ color: "#454a49", roughness: 0.95 });
-  const kerbMaterial = new THREE.MeshStandardMaterial({ color: "#d0c8b9", roughness: 0.92 });
-  const pavingMaterial = new THREE.MeshStandardMaterial({ color: "#b9b19f", roughness: 0.94 });
+  const roadMaterial = new THREE.MeshStandardMaterial({ color: "#474c4b", map: textures.asphalt, roughness: 0.92 });
+  const asphaltNS = textures.asphalt.clone();
+  asphaltNS.needsUpdate = true;
+  asphaltNS.center.set(0.5, 0.5);
+  asphaltNS.rotation = Math.PI / 2;
+  asphaltNS.repeat.set(8, 1);
+  const roadMaterialNS = new THREE.MeshStandardMaterial({ color: "#474c4b", map: asphaltNS, roughness: 0.92 });
+  const kerbMaterial = new THREE.MeshStandardMaterial({ color: "#d5cec0", roughness: 0.9 });
+  const pavingMaterial = new THREE.MeshStandardMaterial({ color: "#beb6a5", roughness: 0.92 });
   for (const [width, depth, x, z] of [[34, 3.0, 0, 3.6], [34, 2.7, 0, -4.2], [3.0, 26, 3.6, 0]]) {
     const kerb = new THREE.Mesh(new THREE.BoxGeometry(width + 0.5, 0.12, depth + 0.5), kerbMaterial);
     kerb.position.set(x, -0.005, z);
     kerb.receiveShadow = true;
     scene.add(kerb);
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), roadMaterial);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), width < depth ? roadMaterialNS : roadMaterial);
     road.rotation.x = -Math.PI / 2;
     road.position.set(x, 0.062, z);
     road.receiveShadow = true;
     scene.add(road);
   }
 
-  const unitPlane = new THREE.PlaneGeometry(1, 1);
   const laneMaterial = new THREE.MeshBasicMaterial({ color: "#e9dfbb", transparent: true, opacity: 0.78 });
   const addLaneDash = (width, depth, x, z) => {
     instances.add("lane", unitPlane, laneMaterial, composeMatrix(x, 0.075, z, { rotationX: -Math.PI / 2, scaleX: width, scaleY: depth }));
@@ -137,13 +338,23 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
     addStripe(2.55, 0.18, 3.6, -1.45 + stripe);
   }
 
-  plane(6.8, 4.7, -2.0, -0.3, new THREE.MeshStandardMaterial({ color: "#8cac70", roughness: 1 }), 0.015);
+  // Central square lawn framed with stone coping and paved walkways to the fountain.
+  plane(7.1, 5.0, -2.0, -0.3, kerbMaterial, 0.006);
+  plane(6.8, 4.7, -2.0, -0.3, new THREE.MeshStandardMaterial({ color: "#8cac70", map: textures.grass, roughness: 0.96 }), 0.016);
+  plane(6.8, 0.68, -2.0, 0.1, pavingMaterial, 0.022);
+  plane(0.68, 4.7, -1.35, -0.3, pavingMaterial, 0.022);
+  const plazaPad = new THREE.Mesh(new THREE.CircleGeometry(1.18, 32), pavingMaterial);
+  plazaPad.rotation.x = -Math.PI / 2;
+  plazaPad.position.set(-1.35, 0.025, 0.1);
+  plazaPad.receiveShadow = true;
+  scene.add(plazaPad);
   plane(4.5, 2.2, -1.0, 3.6, pavingMaterial, 0.078);
 
-  const windowMaterial = new THREE.MeshStandardMaterial({ color: "#9dc7cf", emissive: "#49747e", emissiveIntensity: 0.18, metalness: 0.05, roughness: 0.28 });
-  const windowFrameMaterial = new THREE.MeshStandardMaterial({ color: "#f0e9dc", roughness: 0.75 });
-  const doorMaterial = new THREE.MeshStandardMaterial({ color: "#5a4135", roughness: 0.8 });
-  const foliageMaterials = ["#517d4b", "#668f55", "#789b5f"].map((colour) => new THREE.MeshStandardMaterial({ color: colour, roughness: 0.92 }));
+  const windowMaterial = new THREE.MeshStandardMaterial({ color: "#9dc7cf", emissive: "#49747e", emissiveIntensity: 0.18, metalness: 0.14, roughness: 0.22 });
+  const windowFrameMaterial = new THREE.MeshStandardMaterial({ color: "#f0e9dc", roughness: 0.72 });
+  const windowSillMaterial = new THREE.MeshStandardMaterial({ color: "#d6cfc2", roughness: 0.8 });
+  const doorMaterial = new THREE.MeshStandardMaterial({ color: "#5a4135", roughness: 0.78 });
+  const foliageMaterials = ["#4b7645", "#608a50", "#73975b"].map((colour) => new THREE.MeshStandardMaterial({ color: colour, roughness: 0.9 }));
   const trunkMaterial = new THREE.MeshStandardMaterial({ color: "#6b4b35", roughness: 1 });
   const flowerMaterial = new THREE.MeshStandardMaterial({ color: "#f4c554", roughness: 0.8 });
 
@@ -152,6 +363,7 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
   const buildingWindowMaterial = windowMaterial.clone();
   const windowFrameGeometry = new THREE.BoxGeometry(0.54 * 0.9, 0.62, 0.075);
   const windowPaneGeometry = new THREE.BoxGeometry(0.42 * 0.9, 0.5, 0.085);
+  const windowSillGeometry = new THREE.BoxGeometry(0.58 * 0.9, 0.065, 0.14);
   const doorGeometry = new THREE.BoxGeometry(0.55, 0.9, 0.09);
   const awningGeometry = new THREE.BoxGeometry(0.9, 0.08, 0.42);
   const awningMaterial = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.78 });
@@ -161,6 +373,7 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
   const addWindow = (groupMatrix, x, y, z) => {
     instances.add("window-frame", windowFrameGeometry, windowFrameMaterial, toWorld(groupMatrix, x, y, z));
     instances.add("window-pane", windowPaneGeometry, buildingWindowMaterial, toWorld(groupMatrix, x, y, z + 0.006));
+    instances.add("window-sill", windowSillGeometry, windowSillMaterial, toWorld(groupMatrix, x, y - 0.32, z + 0.025));
   };
 
   const makeGableRoofGeometry = (width, depth, height = 0.72) => {
@@ -210,19 +423,25 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
     foundation.receiveShadow = true;
     const body = new THREE.Mesh(
       new THREE.BoxGeometry(spec.width, spec.height, spec.depth),
-      new THREE.MeshStandardMaterial({ color: spec.colour, roughness: 0.86 })
+      new THREE.MeshStandardMaterial({ color: spec.colour, map: textures.plaster, roughness: 0.86 })
     );
     body.position.y = spec.height / 2 + 0.12;
     body.castShadow = true;
     body.receiveShadow = true;
+    const plinth = new THREE.Mesh(
+      new THREE.BoxGeometry(spec.width + 0.08, 0.24, spec.depth + 0.08),
+      new THREE.MeshStandardMaterial({ color: "#767168", roughness: 0.92 })
+    );
+    plinth.position.y = 0.22;
+    plinth.receiveShadow = true;
     const roof = new THREE.Mesh(
       makeGableRoofGeometry(spec.width, spec.depth),
-      new THREE.MeshStandardMaterial({ color: spec.roof, roughness: 0.82, side: THREE.DoubleSide })
+      new THREE.MeshStandardMaterial({ color: spec.roof, map: textures.roof, roughness: 0.78, side: THREE.DoubleSide })
     );
     roof.position.y = spec.height + 0.12;
     roof.castShadow = true;
     roof.receiveShadow = true;
-    group.add(foundation, body, roof);
+    group.add(foundation, plinth, body, roof);
     // Facades, doors and awnings are modelled on local +z; buildings that front a street to their
     // north are turned half a revolution.
     group.position.set(spec.x, 0, spec.z);
@@ -265,6 +484,7 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
       group.add(plate, vertical, horizontal);
     }
     scene.add(group);
+    addContactShadow(spec.x, spec.z, spec.width + 1.6, spec.depth + 1.6, -0.05);
     return group;
   };
   const townBuildings = BUILDING_SPECS.map(addBuilding);
@@ -273,6 +493,7 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
   const canopyGeometry = new THREE.IcosahedronGeometry(1, 2);
   const addTree = (x, z, scale = 1, variant = 0) => {
     instances.add("trunk", trunkGeometry, trunkMaterial, composeMatrix(x, 0.41 * scale, z, { scaleX: scale, scaleY: scale, scaleZ: scale }), null, { castShadow: true });
+    addContactShadow(x, z, 1.55 * scale, 1.55 * scale, 0.028);
     const material = foliageMaterials[variant % foliageMaterials.length];
     for (const [offsetX, offsetY, offsetZ, size] of [[0, 1.12, 0, 0.54], [-0.28, 1.05, 0.04, 0.38], [0.25, 1.03, 0.1, 0.4], [0.05, 1.28, -0.1, 0.38]]) {
       const radius = size * scale;
@@ -289,11 +510,22 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
 
   const lampMetal = new THREE.MeshStandardMaterial({ color: "#343b3a", metalness: 0.55, roughness: 0.48 });
   const lampGlow = new THREE.MeshStandardMaterial({ color: "#fff0b7", emissive: "#ffd978", emissiveIntensity: 1.1 });
+  const lampHaloMaterial = new THREE.SpriteMaterial({
+    map: textures.lampHalo,
+    transparent: true,
+    opacity: 0.1,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
   const lampPostGeometry = new THREE.CylinderGeometry(0.035, 0.055, 1.65, 9);
   const lampCapGeometry = new THREE.SphereGeometry(0.12, 12, 8);
   const addLamp = (x, z) => {
     instances.add("lamp-post", lampPostGeometry, lampMetal, composeMatrix(x, 0.825, z));
     instances.add("lamp-cap", lampCapGeometry, lampGlow, composeMatrix(x, 1.68, z));
+    const halo = new THREE.Sprite(lampHaloMaterial);
+    halo.position.set(x, 1.68, z);
+    halo.scale.set(1.25, 1.25, 1);
+    scene.add(halo);
   };
   for (const x of [-13, -9, -5, -1, 7, 11, 15]) {
     addLamp(x, 5.35);
@@ -323,15 +555,23 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
   addBench(0.1, -0.1, -Math.PI / 2);
 
   const fountainStone = new THREE.MeshStandardMaterial({ color: "#c9c3b6", roughness: 0.86 });
-  const fountainWater = new THREE.MeshPhysicalMaterial({ color: "#72b9ca", transparent: true, opacity: 0.78, roughness: 0.2, metalness: 0.05 });
+  const fountainWater = new THREE.MeshPhysicalMaterial({ color: "#68b5c8", transparent: true, opacity: 0.82, roughness: 0.15, metalness: 0.08 });
   const fountain = new THREE.Group();
-  const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.76, 0.26, 32), fountainStone);
+  const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.78, 0.26, 32), fountainStone);
   basin.position.y = 0.13;
-  const water = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.035, 32), fountainWater);
+  basin.castShadow = true;
+  basin.receiveShadow = true;
+  const water = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.035, 32), fountainWater);
   water.position.y = 0.28;
+  const rippleMaterial = new THREE.MeshBasicMaterial({ color: "#d4f2f8", transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+  const ripple = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.33, 32), rippleMaterial);
+  ripple.rotation.x = -Math.PI / 2;
+  ripple.position.y = 0.305;
   const fountainPost = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.62, 18), fountainStone);
   fountainPost.position.y = 0.52;
-  fountain.add(basin, water, fountainPost);
+  const fountainSpout = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8), rippleMaterial);
+  fountainSpout.position.y = 0.85;
+  fountain.add(basin, water, ripple, fountainPost, fountainSpout);
   fountain.position.set(-1.35, 0, 0.1);
   scene.add(fountain);
 
@@ -361,6 +601,8 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
     car.position.set(x, 0.07, z);
     car.rotation.y = rotation;
     scene.add(car);
+    const cos = Math.abs(Math.cos(rotation));
+    addContactShadow(x, z, cos > 0.5 ? metres(5.4) : metres(2.5), cos > 0.5 ? metres(2.5) : metres(5.4), 0.068);
   };
   addCar(-9.4, 2.7, "#b65645");
   addCar(12.6, 4.5, "#d2a73e", Math.PI);
@@ -402,19 +644,36 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
 
   const makeBoundary = (position, radius, colour) => {
     const group = new THREE.Group();
+    const tint = new THREE.Color(colour);
+    // Height 4.6 stays anchored around people and buildings without casting a floating top ring
+    // across distant rooftops in the overview.
     const wall = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius, radius, 9, 64, 1, true),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(colour), transparent: true, opacity: 0.11, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.CylinderGeometry(radius, radius, 4.6, 64, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: tint,
+        alphaMap: textures.boundaryWall,
+        transparent: true,
+        opacity: 0.46,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
     );
-    wall.position.y = 4.5;
+    wall.position.y = 2.3;
     group.add(wall);
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(radius - 0.07, radius + 0.07, 64),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(colour), transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+      new THREE.RingGeometry(radius - 0.08, radius + 0.08, 64),
+      new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.96, side: THREE.DoubleSide })
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.035;
+    ring.position.y = 0.04;
     group.add(ring);
+    const innerRing = new THREE.Mesh(
+      new THREE.RingGeometry(radius - 0.3, radius - 0.24, 64),
+      new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+    );
+    innerRing.rotation.x = -Math.PI / 2;
+    innerRing.position.y = 0.036;
+    group.add(innerRing);
     group.position.set(position.x, 0, position.z);
     // Drawn only for the scenario that selects it; no boundary shows before a receipt loads.
     group.visible = false;
@@ -587,7 +846,14 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
 
   const altitudeCeiling = new THREE.Mesh(
     new THREE.PlaneGeometry(24, 18),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(colours.safety), transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false })
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(colours.safety),
+      alphaMap: textures.ceilingGrid,
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
   );
   altitudeCeiling.rotation.x = -Math.PI / 2;
   altitudeCeiling.position.y = 7;
@@ -659,17 +925,25 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
   scene.add(weatherGroup);
 
   const drone = new THREE.Group();
-  const droneBodyMaterial = new THREE.MeshStandardMaterial({ color: new THREE.Color("#e7ebe4"), roughness: 0.42, metalness: 0.2 });
-  const rotorGuardMaterial = new THREE.MeshStandardMaterial({ color: new THREE.Color("#4b534f"), roughness: 0.5, metalness: 0.3 });
-  const bladeMaterial = new THREE.MeshStandardMaterial({ color: new THREE.Color("#262b28"), roughness: 0.45 });
-  const rotorDiscMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color("#262b28"), transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide });
+  const droneBodyMaterial = new THREE.MeshStandardMaterial({ color: new THREE.Color("#ebefe8"), roughness: 0.36, metalness: 0.24 });
+  const droneDeckMaterial = new THREE.MeshStandardMaterial({ color: new THREE.Color("#252a26"), roughness: 0.42, metalness: 0.48 });
+  const rotorGuardMaterial = new THREE.MeshStandardMaterial({ color: new THREE.Color("#434b46"), roughness: 0.45, metalness: 0.38 });
+  const bladeMaterial = new THREE.MeshStandardMaterial({ color: new THREE.Color("#1f2421"), roughness: 0.42 });
+  const rotorDiscMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color("#262b28"), transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
   const droneBody = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.22, 0.46), droneBodyMaterial);
   droneBody.castShadow = true;
-  drone.add(droneBody);
+  const droneDeck = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.36), droneDeckMaterial);
+  droneDeck.position.set(-0.02, 0.125, 0);
+  // Status beacon on the nose mirrors the Bounder interlock state (signal lime or safety rust).
+  const droneBeaconMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(colours.signal) });
+  const droneBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), droneBeaconMaterial);
+  droneBeacon.position.set(0.43, 0.02, 0);
+  droneBeacon.userData.beacon = true;
+  drone.add(droneBody, droneDeck, droneBeacon);
   // The camera pod and canopy sit toward local +x: the model flies nose first along +x.
   const droneCanopy = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.36, 6, 12), windowMaterial);
   droneCanopy.rotation.z = Math.PI / 2;
-  droneCanopy.position.set(0.08, 0.13, 0);
+  droneCanopy.position.set(0.08, 0.14, 0);
   const droneCamera = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 10), lampMetal);
   droneCamera.position.set(0.3, -0.2, 0);
   drone.add(droneCanopy, droneCamera);
@@ -712,23 +986,37 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
   scene.add(drone);
 
   const bounderEnvelope = new THREE.Mesh(
-    new THREE.TorusGeometry(0.98, 0.045, 10, 56),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(colours.signal), transparent: true, opacity: 0.92 })
+    new THREE.TorusGeometry(0.98, 0.048, 12, 64),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(colours.signal), transparent: true, opacity: 0.94 })
   );
   bounderEnvelope.rotation.x = Math.PI / 2;
   bounderEnvelope.position.y = -0.28;
   bounderEnvelope.userData.envelope = true;
+  // Precision segmented outer reticle synced to the Bounder interlock ring.
+  const envelopeReticleMaterial = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(colours.signal),
+    alphaMap: textures.reticleRing,
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const envelopeReticle = new THREE.Mesh(new THREE.PlaneGeometry(2.62, 2.62), envelopeReticleMaterial);
+  envelopeReticle.userData.envelopeReticle = true;
+  bounderEnvelope.add(envelopeReticle);
   drone.add(bounderEnvelope);
 
   // A plumb line and ground mark under the lead drone make its height and position legible, so a
   // drone flying above a street never reads as sitting on a roof behind it.
-  const tetherMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color("#1b1f1a"), transparent: true, opacity: 0.45, depthWrite: false });
+  const tetherMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color("#1b1f1a"), transparent: true, opacity: 0.48, depthWrite: false });
   const droneTether = new THREE.Group();
-  const tetherLine = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 6, 1, true), tetherMaterial);
+  const tetherLine = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1, 6, 1, true), tetherMaterial);
   tetherLine.position.y = 0.5;
-  const tetherMark = new THREE.Mesh(new THREE.RingGeometry(0.13, 0.2, 24), tetherMaterial);
+  const tetherMark = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.22, 24), tetherMaterial);
   tetherMark.rotation.x = -Math.PI / 2;
-  droneTether.add(tetherLine, tetherMark);
+  const tetherOuterMark = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.46, 32), tetherMaterial);
+  tetherOuterMark.rotation.x = -Math.PI / 2;
+  droneTether.add(tetherLine, tetherMark, tetherOuterMark);
   droneTether.userData.line = tetherLine;
   // Hidden until the first recorded receipt places the drone.
   droneTether.visible = false;
@@ -748,6 +1036,8 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
     guardian.userData.guardianIndex = index + 2;
     guardian.traverse((part) => {
       if (part.userData.envelope) part.material = guardianEnvelopeMaterial;
+      else if (part.userData.envelopeReticle) part.visible = false;
+      else if (part.userData.beacon) part.material = guardianEnvelopeMaterial;
       else if (part.material === droneBodyMaterial) part.material = guardianBodyMaterial;
       if (part.userData.propeller) fleetRotors.push(part);
     });
@@ -822,7 +1112,9 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
   return {
     sun,
     hemisphere,
+    updateSkyDome,
     lampGlow,
+    lampHaloMaterial,
     buildingWindowMaterial,
     fairCloudMaterial,
     civilianBoundary,
@@ -841,7 +1133,9 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
     curves,
     drone,
     droneTether,
+    droneBeaconMaterial,
     bounderEnvelope,
+    envelopeReticleMaterial,
     fleetDrones,
     leadRotors,
     fleetRotors,

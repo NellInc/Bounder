@@ -1,0 +1,17 @@
+{
+  "files": [
+    "index.html",
+    "simulator.html",
+    "contact.html",
+    "privacy.html",
+    "terms.html",
+    "404.html"
+  ],
+  "exclude": [
+    "docs/**",
+    "_site/**"
+  ],
+  "insertBefore": "</body>",
+  "commentSyntax": "html",
+  "cspChecked": true
+}

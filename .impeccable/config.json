@@ -1,0 +1,13 @@
+{
+  "buildPath": "code",
+  "detector": {
+    "ignoreFiles": [
+      "_site/**",
+      "docs/**",
+      "design/**"
+    ],
+    "designSystem": {
+      "enabled": false
+    }
+  }
+}

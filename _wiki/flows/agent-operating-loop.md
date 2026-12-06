@@ -3,7 +3,7 @@
 <!-- wiki:type = flow -->
 <!-- wiki:scope = bounder -->
 <!-- wiki:created = 2026-08-31 -->
-<!-- wiki:updated = 2026-11-25 -->
+<!-- wiki:updated = 2026-12-06 -->
 <!-- wiki:status = active -->
 
 ## Summary
@@ -84,7 +84,7 @@ For release-sensitive work, freeze source bytes before manifest generation. A re
 
 Commit A cannot describe its own seal, so its CHANGELOG entry stays `(source candidate, unsealed)`, and the next release's commit A relabels it with the manifest that sealed it, or records that it was published without one. Nothing in the two-commit flow did this before 1.2.4, so 1.2.0 to 1.2.2 were published labelled unsealed; a unit test now refuses a changelog that calls any version in `release/` other than the current `VERSION` unsealed (at seal commit B the current entry must keep its commit-A label), and requires an unsealed `VERSION` to be the newest entry. (`README.md:129-135 "relabels the previous"`; `tests/release-manifest.test.js:993-1011 "source candidate, unsealed"`; `tests/release-manifest.test.js:1029-1074 "the changelog never calls a sealed release unsealed"`)
 
-Three further commit-A steps are enforced by gates rather than by habit. Commit A renews the `Expires` field of `.well-known/security.txt` to under a year after the new entry's date, or the unit suite fails. It adds the previous release's manifest and its SHA-256 to `HISTORICAL_MANIFEST_SHA256`, which the unit suite requires and the generator checks again at seal time. The producer checkout passed to `npm run verify:producer` must be clean and at a commit on the producer's `master`, fetched so that `origin/master` contains it, or sealing refuses the receipt. (`README.md:135-138 "renews the \`Expires\` field"`; `README.md:151-154 "fetched so that its"`; `tests/publication.test.js:1031-1037 "security.txt expires more than a year after the newest release"`; `scripts/generate-release-manifest-v2.mjs:17 "HISTORICAL_MANIFEST_SHA256"`; `scripts/generate-release-manifest-v2.mjs:187 "assertHistoricalManifests"`; `scripts/generate-release-manifest-v2.mjs:203-205 "default_ref_contains_commit"`)
+Three further commit-A steps are enforced by gates rather than by habit. Commit A renews the `Expires` field of `.well-known/security.txt` to under a year after the new entry's date, or the unit suite fails. It adds the previous release's manifest and its SHA-256 to `HISTORICAL_MANIFEST_SHA256`, which the unit suite requires and the generator checks again at seal time. The producer checkout passed to `npm run verify:producer` must be clean and at a commit on the producer's `master`, fetched so that `origin/master` contains it, or sealing refuses the receipt. (`README.md:135-138 "renews the \`Expires\` field"`; `README.md:151-154 "fetched so that its"`; `tests/publication.test.js:1031-1037 "security.txt expires more than a year after the newest release"`; `scripts/generate-release-manifest-v2.mjs:17 "HISTORICAL_MANIFEST_SHA256"`; `scripts/generate-release-manifest-v2.mjs:188 "assertHistoricalManifests"`; `scripts/generate-release-manifest-v2.mjs:204-206 "default_ref_contains_commit"`)
 
 ### 7. Publish
 
@@ -135,7 +135,7 @@ Unit suites write their receipts into scratch directories rather than into the w
 
 Reproducible simulator findings from outside the team arrive through `.github/ISSUE_TEMPLATE/operator-demo.yml`, which frames them as reports about recorded reference evidence and browser presentation rather than about deployed Guardian hardware. (`.github/ISSUE_TEMPLATE/operator-demo.yml:1-9 "Operator demonstration finding"`)
 
-That template, `design/**`, the frozen `docs/` snapshot and the working notes under `artifacts/` are covered by the `repository_provenance` impact rule, whose commands are `unit` and `docs_check`: none of them ships in any artifact, so only a documentation citation or a unit check that reads them (the issue-template routing, the historical-page checks) can be wrong. Changing them needs no build, browser, or release proof. (`system/bounder-system.v1.json:1646 "repository_provenance"`)
+That template, `design/**`, the frozen `docs/` snapshot and the working notes under `artifacts/` are covered by the `repository_provenance` impact rule, whose commands are `unit` and `docs_check`: none of them ships in any artifact, so only a documentation citation or a unit check that reads them (the issue-template routing, the historical-page checks) can be wrong. Changing them needs no build, browser, or release proof. (`system/bounder-system.v1.json:1649 "repository_provenance"`)
 
 A changed path that no impact rule describes selects the complete `verify` gate rather than an empty plan, and a unit test fails when any tracked file falls outside every rule, so a new file cannot pass the changed-path gate without running anything. (`scripts/lib/system-model.mjs:224-245 "Fail closed"`; `tests/system-model.test.js:90-96 "every tracked path is covered by an impact rule"`)
 
