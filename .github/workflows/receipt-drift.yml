@@ -34,7 +34,7 @@ concurrency:
 jobs:
   verify:
     name: Local contract checks
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - name: Checkout publisher
@@ -65,7 +65,7 @@ jobs:
     name: Trusted producer derivation
     needs: verify
     if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     # Store the token ONLY in this environment, with a branch policy allowing main only.
     # A repository secret or a job condition alone cannot protect against PR workflow edits.

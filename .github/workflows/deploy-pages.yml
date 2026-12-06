@@ -17,7 +17,7 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' }}
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -32,7 +32,7 @@ jobs:
       - name: Install dependencies exactly
         run: npm ci --ignore-scripts
       - name: Install Chrome
-        run: npx playwright install --with-deps chrome
+        run: command -v google-chrome >/dev/null 2>&1 || npx playwright install --with-deps chrome
       - name: Run the canonical complete verification gate
         run: npm run verify
       - name: Upload the verified static site
@@ -52,7 +52,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - name: Configure Pages
