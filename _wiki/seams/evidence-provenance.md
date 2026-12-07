@@ -123,7 +123,7 @@ Historical manifests remain byte-immutable and retain their original semantics. 
 
 ### Release status
 
-Every version from 1.0.0 to 1.2.2, plus 1.2.4 and 1.2.6 through 1.2.10, has a sealed manifest in `release/`. Versions 1.2.3 and 1.2.5 were published without sealed manifests; their changes were carried into 1.2.4 and 1.2.6 respectively. Git tags stop at v1.1.1. The changelog names the prior sealing manifest, and a unit test refuses a changelog that calls a sealed release unsealed, except the current `VERSION`, whose commit-A heading must stand at its own seal commit B. (`CHANGELOG.md:3 "(source candidate, unsealed)"`; `CHANGELOG.md:25-27 "bounder-reference-v1.2.10.manifest.json"`; `tests/release-manifest.test.js:1029-1074 "the changelog never calls a sealed release unsealed"`)
+Every version from 1.0.0 to 1.2.2, plus 1.2.4 and 1.2.6 through 1.2.11, has a sealed manifest in `release/`. Versions 1.2.3 and 1.2.5 were published without sealed manifests; their changes were carried into 1.2.4 and 1.2.6 respectively. Git tags stop at v1.1.1. The changelog names the prior sealing manifest, and a unit test refuses a changelog that calls a sealed release unsealed, except the current `VERSION`, whose commit-A heading must stand at its own seal commit B. (`CHANGELOG.md:3 "(source candidate, unsealed)"`; `CHANGELOG.md:14-16 "bounder-reference-v1.2.11.manifest.json"`; `tests/release-manifest.test.js:1029-1074 "the changelog never calls a sealed release unsealed"`)
 
 ## Cross-Repository Verification
 
