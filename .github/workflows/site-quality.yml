@@ -18,7 +18,7 @@ concurrency:
 jobs:
   verify:
     name: Site quality gate
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     # A path no impact rule covers selects the complete gate, so this budget matches the
     # complete verification (20 minutes) plus a five-minute Chromium installation margin.
     timeout-minutes: 25
@@ -59,7 +59,7 @@ jobs:
           NODE
       - name: Install Chrome when selected
         if: ${{ steps.impact.outputs.browser == 'true' }}
-        run: npx playwright install --with-deps chrome
+        run: command -v google-chrome >/dev/null 2>&1 || npx playwright install --with-deps chrome
       - name: Run descriptor-selected gates
         env:
           BASE: ${{ steps.impact.outputs.base }}

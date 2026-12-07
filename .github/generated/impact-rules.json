@@ -253,6 +253,9 @@
       "paths": [
         "CLAUDE.md",
         "AGENTS.md",
+        "PRODUCT.md",
+        "DESIGN.md",
+        ".impeccable/**",
         "_wiki/**",
         "_contprompts/**"
       ],

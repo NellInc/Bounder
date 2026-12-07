@@ -3,12 +3,12 @@
 <!-- wiki:type = system -->
 <!-- wiki:scope = bounder -->
 <!-- wiki:created = 2026-08-31 -->
-<!-- wiki:updated = 2026-12-05 -->
+<!-- wiki:updated = 2026-12-07 -->
 <!-- wiki:status = active -->
 
 ## Summary
 
-Bounder's observability reference gives Guardian heartbeats, Fleet snapshots, Fleet transition events, and a public continuity projection one coherent state model. The deployed staging continuity feed that the homepage verifies is produced independently of this model and does not fit its budgets; see the freshness bounds below. It is a simulation and integration contract. Deployed Guardian behavior, Fleet capacity, hardware performance, and physical safety remain unverified until the confirmed external owners implement and measure it. (`runtime/observability/guardian-fleet-state.js:17-31 "simulation-reference-observability-only"`; `system/bounder-system.v1.json:1692 "Do not present reference observability budgets as deployed Guardian or Fleet performance."`)
+Bounder's observability reference gives Guardian heartbeats, Fleet snapshots, Fleet transition events, and a public continuity projection one coherent state model. The deployed staging continuity feed that the homepage verifies is produced independently of this model and does not fit its budgets; see the freshness bounds below. It is a simulation and integration contract. Deployed Guardian behavior, Fleet capacity, hardware performance, and physical safety remain unverified until the confirmed external owners implement and measure it. (`runtime/observability/guardian-fleet-state.js:17-31 "simulation-reference-observability-only"`; `system/bounder-system.v1.json:1695 "Do not present reference observability budgets as deployed Guardian or Fleet performance."`)
 
 ## Authority Separation
 
@@ -105,7 +105,7 @@ Healthy Guardians report every 30 seconds, extending to 40 seconds after ten sta
 
 ## Deployment Handoff
 
-The website repository owns these published contracts, the pure reference model, and their tests. The final Guardian producer and Creed Space Fleet backend own integration. The decision producer is now identified — private `NellInc/Bounder-from-org` on `master` — but the Fleet backend owner and the deployed heartbeat integration are still unverified, and no deployment path is established, so this implementation does not modify the observed external checkout or claim live benefit. (`release/bounder-reference-v1.1.1.manifest.json:11-16 "decision_producer"`; `system/bounder-system.v1.json:1691 "The Fleet backend owner and deployed Guardian heartbeat integration remain unverified."`)
+The website repository owns these published contracts, the pure reference model, and their tests. The final Guardian producer and Creed Space Fleet backend own integration. The decision producer is now identified — private `NellInc/Bounder-from-org` on `master` — but the Fleet backend owner and the deployed heartbeat integration are still unverified, and no deployment path is established, so this implementation does not modify the observed external checkout or claim live benefit. (`release/bounder-reference-v1.1.1.manifest.json:11-16 "decision_producer"`; `system/bounder-system.v1.json:1694 "The Fleet backend owner and deployed Guardian heartbeat integration remain unverified."`)
 
 The deployment gate requires:
 

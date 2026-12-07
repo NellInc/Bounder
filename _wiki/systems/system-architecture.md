@@ -3,7 +3,7 @@
 <!-- wiki:type = system -->
 <!-- wiki:scope = bounder -->
 <!-- wiki:created = 2026-08-31 -->
-<!-- wiki:updated = 2026-11-25 -->
+<!-- wiki:updated = 2026-12-07 -->
 <!-- wiki:status = active -->
 
 ## Summary
@@ -75,7 +75,7 @@ Private Guardian heartbeats, Fleet snapshots, and Fleet transition events extend
 
 ### Presentation plane
 
-The simulator loads recorded receipts, optional Fleet evidence, local resilience timelines, a bounded live stream, and a signed continuity feed. Its visual controls select, replay, and verify evidence. They do not recompute the canonical operational decision. (`README.md:32-47`; `simulator/controller.js:1770 "loadReceiptBundle"`; `simulator/controller.js:766 "loadPilotEvidence"`)
+The simulator loads recorded receipts, optional Fleet evidence, local resilience timelines, a bounded live stream, and a signed continuity feed. Its visual controls select, replay, and verify evidence. They do not recompute the canonical operational decision. (`README.md:32-47`; `simulator/controller.js:1779 "loadReceiptBundle"`; `simulator/controller.js:770 "loadPilotEvidence"`)
 
 The presentation seams own their own mounting. `simulator.html` loads `ui/policy-roundtrip-panel.js` directly, and that UI module is the only thing that calls `bootstrapPolicyRoundTrip`; importing `runtime/policy/core.js` now has no DOM side effect. `staging-feed.js` likewise imports `parseStrictJSON` from the narrow `runtime/json/policy-json.js` seam rather than from the policy facade. (`simulator.html:417 "ui/policy-roundtrip-panel.js"`; `ui/policy-roundtrip-panel.js:5-6 "The UI seam owns mounting the panel."`; `staging-feed.js:1 "runtime/json/policy-json.js"`)
 
@@ -122,7 +122,7 @@ The target provenance model must carry two identities:
 
 Historical manifests remain immutable. Manifest v2 adds this distinction for new releases without rewriting prior records.
 
-The Go producer identity is no longer open. Manifest v2 names it as the `decision_producer` role at private `NellInc/Bounder-from-org` at a full commit. Historical manifests v1.1.2 to v1.2.4 remain byte-immutable and retain producer commit `d058ae1` (which was never merged to `master`; its contract change was later merged on `master` for v1.2.5 onwards). The derivation receipt records which remote-tracking refs contain the producer commit, and sealing refuses any commit that the run did not see on `origin/master`. The system descriptor carries this standing note alongside the remaining open boundary: public reproducibility still requires producer access or a future public mirror or reviewable source bundle. (`release/bounder-reference-v1.1.1.manifest.json:11-16 "decision_producer"`; `system/bounder-system.v1.json:1690 "never merged to master"`; `scripts/generate-release-manifest-v2.mjs:203-205 "default_ref_contains_commit"`)
+The Go producer identity is no longer open. Manifest v2 names it as the `decision_producer` role at private `NellInc/Bounder-from-org` at a full commit. Historical manifests v1.1.2 to v1.2.4 remain byte-immutable and retain producer commit `d058ae1` (which was never merged to `master`; its contract change was later merged on `master` for v1.2.5 onwards). The derivation receipt records which remote-tracking refs contain the producer commit, and sealing refuses any commit that the run did not see on `origin/master`. The system descriptor carries this standing note alongside the remaining open boundary: public reproducibility still requires producer access or a future public mirror or reviewable source bundle. (`release/bounder-reference-v1.1.1.manifest.json:11-16 "decision_producer"`; `system/bounder-system.v1.json:1693 "never merged to master"`; `scripts/generate-release-manifest-v2.mjs:204-206 "default_ref_contains_commit"`)
 
 ## Evidence State Model
 
@@ -145,7 +145,7 @@ This vocabulary consolidates states already represented by the continuity lease,
 2. A stale, replayed, malformed, foreign, or unverified policy grants no new permission. (`guides/INTEGRATION.md:180 "Signature failure preserves the last verified unexpired policy and never broadens authority."`)
 3. Evidence failure cannot broaden a decision. (`SECURITY.md:28`)
 4. Browser interaction cannot mint an operational receipt. (`guides/INTEGRATION.md:86-90 "The browser does not create authority or mint a deployment receipt."`)
-5. Simulator controls remain disabled until their own required evidence is ready. (`simulator/controller.js:1765 "setScenarioControlsEnabled"`; `simulator/controller.js:1711 "Receipt fixture unavailable"`)
+5. Simulator controls remain disabled until their own required evidence is ready. (`simulator/controller.js:1774 "setScenarioControlsEnabled"`; `simulator/controller.js:1720 "Receipt fixture unavailable"`)
 6. Recorded, live, source, deployment, physical, and human assurance remain separately labelled. (`SECURITY.md:43-45 "Passing software tests does not establish any of those properties."`)
 7. Public artifacts come only from the explicit allowlist and are checked byte for byte after assembly. (`scripts/build-site.mjs:10-19 "canonicalPublicPaths"`; `scripts/build-site.mjs:364-376`)
 8. A release record identifies both the producer lineage and publisher lineage before it claims derivation from the canonical engine. This is the target rule introduced by this design.

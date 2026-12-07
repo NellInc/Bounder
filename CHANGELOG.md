@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.2.11 · 2026-12-05 (source candidate, unsealed)
+## 1.2.12 · 2026-12-07 (source candidate, unsealed)
 
-Post-quantum transition for the browser policy verifier.
+Post-quantum hybrid signature verification for the browser policy and continuity verifiers, alongside responsive desktop breakpoint alignment.
 
 ### Added
 
@@ -10,13 +10,36 @@ Post-quantum transition for the browser policy verifier.
 - The live continuity verifier accepts `bounder-continuity-envelope/v2` evidence signed with `Ed25519+ML-DSA-65`, only under a hybrid key and key id pinned by the `bounder-continuity-hybrid-public-key` and `bounder-continuity-hybrid-key-id` meta tags, with both halves required. Neither tag is set yet, so a hybrid continuity feed is refused and the recorded run remains the fallback. The v1 Ed25519 path is unchanged.
 - Self-hosted ML-DSA-65 verifier under `vendor/noble/` (`@noble/post-quantum` 0.7.1, `@noble/hashes` 2.4.0, `@noble/curves` 2.4.0, MIT), loaded only for a hybrid envelope; the lockfile pins the same versions as a devDependency.
 
-### Changed
+### Fixed
 
-- Recorded the immutable `1.2.10` manifest digest in `scripts/generate-release-manifest-v2.mjs` and renewed `.well-known/security.txt`.
+- Lowered single-column collapse breakpoints for homepage/interior sections (`.intro`, `.section-heading`, `.section-safety`, `.guardian-pattern`, `.interior-intro`, `.policy-layout`) and simulator panels (`.workbench-heading`, `.fleet-control-panel`, `.resilience-console`, `.policy-roundtrip-heading`) to Bounder's declared `760px` band so widths above `760px` remain in desktop layout.
+- Recorded the immutable `1.2.11` manifest digest in `scripts/generate-release-manifest-v2.mjs`.
 
 ### Proof limits
 
 - The Ed25519 `creedspace-bounder-envelope/v1` path, its pinned key and the recorded golden vector are unchanged. Hybrid verification is proved against the shared creed-hybrid-sig-v1 vectors, a fleet-server-signed fixture and a continuity-service-signed fixture in unit tests only.
+
+## 1.2.11 · 2026-12-06
+
+Sealed by `release/bounder-reference-v1.2.11.manifest.json`.
+
+Site-wide presentation polish, simulator workbench instrumentation, and 3D architectural maquette upgrades.
+
+### Fixed
+
+- Clipped unfocused `.skip-link` cleanly so it never bleeds into scrolled captures or above-viewport paint regions while remaining immediately visible on keyboard focus.
+- Tightened mobile header navigation spacing and edge-fade handling so links do not clip mid-word on 390px viewports.
+
+### Changed
+
+- Themed browser surfaces across all pages (`::selection`, `caret-color`, `tabular-nums`, dark scrollbars, custom select chevrons, custom range scrubber, custom consent checkbox, and forced-colors parity).
+- Upgraded homepage, interior page, and simulator workbench presentation: staggered scroll reveals, framed explainer film and custom `+ / −` disclosure toggles, elevated status and decision receipt panels with outcome-coded framing, connected scenario rail, and refined dark evidence console disclosures.
+- Upgraded the 3D simulator town scene with deterministic procedural textures (asphalt, grass, architectural plaster, standing-seam roofs, vertical-gradient safety curtains, aviation altitude-ceiling grid, segmented interlock reticle, and dusk street-lamp halos), a vertex-coloured atmospheric sky dome, instanced soft contact-AO shadows, subtle sky rim lighting, park walkways and fountain ripples, building plinths and window sills, and a status-synced nose beacon.
+- Recorded the immutable `1.2.10` manifest digest in `scripts/generate-release-manifest-v2.mjs`, renewed `.well-known/security.txt`, added `PRODUCT.md`, `DESIGN.md`, and `.impeccable/` project configuration, and updated `_wiki/` citations.
+
+### Proof limits
+
+- Deployed Guardian performance, Fleet backend integration, hardware safety and human or regulatory review remain unverified.
 
 ## 1.2.10 · 2026-11-25
 
