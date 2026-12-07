@@ -2166,37 +2166,33 @@
 
 /* Breakpoints */
 @media (max-width: 1050px) {
-  .workbench-heading { grid-template-columns: 1fr; }
   .operator-tour { grid-template-columns: 100px 1fr; }
   .operator-tour-actions { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); }
   .operator-tour-actions button:last-child { grid-column: auto; border-top: 0; border-left: 1px solid color-mix(in srgb, var(--ink) 42%, transparent); }
   .simulator-grid { grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 1.2rem; }
   .decision-panel { padding: 1.25rem; }
   .rule-stack { border-bottom: 1px solid var(--line); }
-  .fleet-control-panel { grid-template-columns: 1fr; }
   .fleet-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fleet-filters label:first-child { grid-column: 1 / -1; }
   .fleet-reset { grid-column: 1 / -1; justify-self: start; }
   .resilience-scenarios { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .resilience-scenario:nth-child(odd) { border-left: 1px solid var(--line-light); }
   .resilience-scenario:nth-child(n + 3) { border-top: 0; }
-  .resilience-console { grid-template-columns: 1fr; }
-  .resilience-detail { border-right: 0; border-bottom: 1px solid var(--line-light); }
 }
 
 @media (max-width: 960px) {
-  .policy-roundtrip-heading { grid-template-columns: 1fr; }
   .policy-roundtrip-actions { flex-wrap: wrap; }
   .policy-roundtrip-steps,
   .policy-roundtrip-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* Once the heading stacks, the eyebrow needs its own space above the display headline. */
-@media (max-width: 900px) {
-  .rules-context .section-heading > .section-label { margin-bottom: 0.9rem; }
-}
-
 @media (max-width: 760px) {
+  .workbench-heading,
+  .fleet-control-panel,
+  .resilience-console,
+  .policy-roundtrip-heading { grid-template-columns: 1fr; }
+  .resilience-detail { border-right: 0; border-bottom: 1px solid var(--line-light); }
+  .rules-context .section-heading > .section-label { margin-bottom: 0.9rem; }
   .simulator-grid { grid-template-columns: minmax(0, 1fr); }
   .simulator-stage { aspect-ratio: 4 / 3; }
   .scene-toolbar label { margin-left: 0; }
