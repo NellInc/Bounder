@@ -2186,16 +2186,13 @@
   .policy-roundtrip-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 760px) {
   .workbench-heading,
   .fleet-control-panel,
   .resilience-console,
   .policy-roundtrip-heading { grid-template-columns: 1fr; }
   .resilience-detail { border-right: 0; border-bottom: 1px solid var(--line-light); }
   .rules-context .section-heading > .section-label { margin-bottom: 0.9rem; }
-}
-
-@media (max-width: 760px) {
   .simulator-grid { grid-template-columns: minmax(0, 1fr); }
   .simulator-stage { aspect-ratio: 4 / 3; }
   .scene-toolbar label { margin-left: 0; }

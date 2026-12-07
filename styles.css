@@ -1965,7 +1965,7 @@ a[target="_blank"]::after {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 760px) {
   .section-heading,
   .intro,
   .section-safety,
