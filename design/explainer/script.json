@@ -1,0 +1,85 @@
+{
+  "title": "Bounder: a boundary for physical action",
+  "aspect_ratio": "16:9",
+  "target_duration": 120,
+  "voice_style": "Narrate like an engaging university professor speaking to intelligent listeners. British English, warm and thoughtful, naturally connected sentences, measured curiosity at the opening, lucid explanation through the middle, quiet conviction at the conclusion. Approximately 145 words per minute. Avoid clipped advertising delivery, exaggerated drama, whispered speech, numeric emphasis, ad-libs and spoken stage directions. Read the supplied text verbatim.",
+  "scenes": [
+    {
+      "id": "01-world",
+      "headline": "A boundary for physical action",
+      "narration": "When software can move a machine, its decisions enter a world shared with people. Bounder explores how a clear boundary can accompany that movement, so that every requested action remains within an explicitly defined scope.",
+      "visual": "Cinematic drone above a calm urban plaza. Fine lime boundary geometry emerges from the environment, then resolves into the Bounder mark.",
+      "source": [
+        "README.md:5",
+        "README.md:11-14"
+      ]
+    },
+    {
+      "id": "02-authority",
+      "headline": "Authority narrows as it travels",
+      "narration": "The process begins with human and organisational intent. Creed Space Fleet translates that intent into protective policy for a particular device, specifying the conditions under which it may act.",
+      "visual": "Manim geometry: nested authority envelopes contract along a descending path, labelled organisation, mission, device.",
+      "source": [
+        "guides/INTEGRATION.md:9-10"
+      ]
+    },
+    {
+      "id": "03-policy",
+      "headline": "Signed. Device-bound. Time-limited.",
+      "narration": "That policy travels in a signed envelope. The local Guardian checks its authenticity, its intended recipient and its validity, connecting the permission that was issued to the device that receives it.",
+      "visual": "Deterministic close-up of a signed envelope, device binding and a validity arc. Abstract shapes only; exact labels overlaid in HTML.",
+      "source": [
+        "guides/INTEGRATION.md:10-11"
+      ]
+    },
+    {
+      "id": "04-decision",
+      "headline": "The decision stays local",
+      "narration": "Before an action proceeds, Bounder evaluates the request against verified policy, current platform state and fresh evidence. A device-specific adapter then translates the bounded result into the safest response available for that platform.",
+      "visual": "Motion Canvas request enters the local Guardian. Policy, state and evidence converge; a bounded result crosses into a distinct adapter. Cut to an illustrative robotic workcell.",
+      "source": [
+        "guides/INTEGRATION.md:12-13",
+        "guides/INTEGRATION.md:174"
+      ]
+    },
+    {
+      "id": "05-resilience",
+      "headline": "Connectivity carries evidence",
+      "narration": "This separation matters when connectivity fails. An unavailable audit channel cannot change the local decision, while cached authority still expires. Communication problems remain distinct from the question of whether movement is permitted.",
+      "visual": "Fleet link recedes while Guardian remains beside its device. Validity ring runs down and the local request becomes held. Observational line never becomes the command path.",
+      "source": [
+        "guides/INTEGRATION.md:180-182"
+      ]
+    },
+    {
+      "id": "06-evidence",
+      "headline": "Each decision leaves evidence",
+      "narration": "Each decision leaves a signed receipt, linking the outcome to the inputs and authority behind it. These records support accountability, allowing a reviewer to follow what happened without turning evidence into a new permission.",
+      "visual": "Motion Canvas receipt chain, then a clean inspection panel with request, policy and outcome joined by precise lines.",
+      "source": [
+        "guides/INTEGRATION.md:14",
+        "guides/INTEGRATION.md:133"
+      ]
+    },
+    {
+      "id": "07-laboratory",
+      "headline": "Explore the verification laboratory",
+      "narration": "Bounder is currently simulation-only. Its public browser laboratory lets you explore recorded scenarios, inspect published contracts and verify supplied evidence locally, while physical safety remains a separate engineering and validation responsibility.",
+      "visual": "Actual local browser laboratory, carefully framed with a small Simulation-only label; no fabricated dashboard or operational controls.",
+      "source": [
+        "guides/INTEGRATION.md:5",
+        "guides/INTEGRATION.md:75-97",
+        "SECURITY.md:43-45"
+      ]
+    },
+    {
+      "id": "08-close",
+      "headline": "Explore Bounder",
+      "narration": "For engineers and researchers, it offers a concrete architecture to examine: explicit authority, local evaluation, bounded response and inspectable evidence, carried together from an intention to the edge of physical action.",
+      "visual": "Return to the same drone and plaza reference; camera settles, authority ring resolves into the original Bounder mark and bounder.io.",
+      "source": [
+        "guides/INTEGRATION.md:7-14"
+      ]
+    }
+  ]
+}

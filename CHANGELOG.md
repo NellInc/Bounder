@@ -2,12 +2,22 @@
 
 ## 1.2.12 · 2026-12-07 (source candidate, unsealed)
 
-Responsive desktop breakpoint alignment so narrow desktop and split-screen browser windows stay in desktop layout instead of collapsing vertically.
+Post-quantum hybrid signature verification for the browser policy and continuity verifiers, alongside responsive desktop breakpoint alignment.
+
+### Added
+
+- `verifyEnvelope` accepts a `creedspace-bounder-hybrid-golden/v2` vector carrying a `creedspace-bounder-envelope/v2` envelope signed with the creed-hybrid-sig-v1 `Ed25519+ML-DSA-65` composite. Both the Ed25519 half (Web Crypto) and the ML-DSA-65 half (pure FIPS 204, empty context) must verify, and only under a pinned hybrid Fleet key. No hybrid key is pinned yet, so every hybrid envelope is still refused on the public site.
+- The live continuity verifier accepts `bounder-continuity-envelope/v2` evidence signed with `Ed25519+ML-DSA-65`, only under a hybrid key and key id pinned by the `bounder-continuity-hybrid-public-key` and `bounder-continuity-hybrid-key-id` meta tags, with both halves required. Neither tag is set yet, so a hybrid continuity feed is refused and the recorded run remains the fallback. The v1 Ed25519 path is unchanged.
+- Self-hosted ML-DSA-65 verifier under `vendor/noble/` (`@noble/post-quantum` 0.7.1, `@noble/hashes` 2.4.0, `@noble/curves` 2.4.0, MIT), loaded only for a hybrid envelope; the lockfile pins the same versions as a devDependency.
 
 ### Fixed
 
 - Lowered single-column collapse breakpoints for homepage/interior sections (`.intro`, `.section-heading`, `.section-safety`, `.guardian-pattern`, `.interior-intro`, `.policy-layout`) and simulator panels (`.workbench-heading`, `.fleet-control-panel`, `.resilience-console`, `.policy-roundtrip-heading`) to Bounder's declared `760px` band so widths above `760px` remain in desktop layout.
 - Recorded the immutable `1.2.11` manifest digest in `scripts/generate-release-manifest-v2.mjs`.
+
+### Proof limits
+
+- The Ed25519 `creedspace-bounder-envelope/v1` path, its pinned key and the recorded golden vector are unchanged. Hybrid verification is proved against the shared creed-hybrid-sig-v1 vectors, a fleet-server-signed fixture and a continuity-service-signed fixture in unit tests only.
 
 ## 1.2.11 · 2026-12-06
 

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Bounder, a boundary for physical action</title>
+<style>
+@font-face{font-family:BounderDisplay;src:url('media/display.woff2') format('woff2');font-weight:100 900}
+:root{--ink:#11130f;--paper:#e9ece6;--lime:#c9ff57;--muted:#8e9589;--danger:#b83d26}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--paper);font-family:'Avenir Next',Arial,sans-serif;width:1920px;height:1080px;overflow:hidden}
+#film,.scene{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden}.scene{visibility:hidden;background:var(--ink)}
+h1,h2,p{margin:0}h1,h2{font-family:BounderDisplay,Arial,sans-serif;font-weight:700;letter-spacing:-2px;line-height:1.02}h2{font-size:94px;position:absolute;left:96px;top:175px;max-width:1690px}
+.brand{position:absolute;left:96px;top:66px;font-size:25px;letter-spacing:7px;color:var(--lime);z-index:10}.chapter{position:absolute;right:96px;top:70px;font:21px ui-monospace,monospace;letter-spacing:3px;color:var(--muted)}
+.photo{position:absolute;inset:0;width:1920px;height:1080px;object-fit:cover}.shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(17,19,15,.94),rgba(17,19,15,.35) 56%,rgba(17,19,15,.08)),linear-gradient(0deg,rgba(17,19,15,.72),transparent 40%)}
+.hero-title{position:absolute;left:96px;top:475px;width:870px;font-size:125px;z-index:5}.eyebrow{font:22px ui-monospace,monospace;letter-spacing:3px;color:var(--lime)}
+.rule{position:absolute;left:96px;top:931px;width:1728px;height:1px;background:#535b4b}.fine{font-size:28px;color:var(--muted);line-height:1.5}
+.card{background:rgba(17,19,15,.94);border:1px solid #606a53;border-radius:18px}.chip{display:inline-block;border:1px solid #77876b;border-radius:7px;padding:11px 17px;color:var(--lime);font:21px ui-monospace,monospace;letter-spacing:2px}
+#boundary{position:absolute;left:1175px;top:190px;width:420px;height:420px;border:1px solid var(--lime);border-radius:50%;opacity:.65}#boundary:after{content:'';position:absolute;inset:32px;border:1px solid #c9ff574f;border-radius:50%}
+#authority-video{position:absolute;left:320px;top:255px;width:1280px;height:720px;object-fit:contain;clip-path:inset(55px 0 90px)}#s2 h2,#s2 .rule{z-index:5}#authority-caption{position:absolute;left:96px;top:897px;font-size:24px;color:var(--muted);z-index:5}
+#s3 .shade{background:linear-gradient(90deg,rgba(17,19,15,.98),rgba(17,19,15,.92) 43%,rgba(17,19,15,.15) 80%)}#s3 h2{max-width:820px;font-size:96px}
+#envelope{position:absolute;left:96px;top:465px;width:760px;padding:38px 42px}#envelope h3{font-size:33px;font-weight:400;margin:0 0 32px}.check{display:flex;align-items:center;gap:23px;font-size:31px;margin:28px 0}.check .seal{width:34px;height:34px;border:1px solid var(--lime);border-radius:50%;color:var(--lime);text-align:center;font-size:23px}.check small{margin-left:auto;color:var(--muted);font-size:24px}
+#guardian-video{position:absolute;left:0;top:0;width:1920px;height:1080px}.guardian-brand{top:36px;font-size:20px}
+#network{position:absolute;left:96px;top:378px;width:1728px;height:485px}#network svg{position:absolute;inset:0}#fleet{position:absolute;left:50px;top:135px;width:330px;padding:34px}#local{position:absolute;left:885px;top:98px;width:700px;padding:35px 42px;border-color:var(--lime)}#local h3{font-size:42px;font-weight:400;margin:0 0 23px}#fleet h3{font-size:36px;font-weight:400;margin:0 0 10px}.status{display:flex;align-items:center;gap:17px;font-size:29px}.dot{width:13px;height:13px;border-radius:50%;background:var(--lime)}#hold{color:#ffc7a5}#hold .dot{background:var(--danger)}#audit-label{position:absolute;left:423px;top:195px;font:22px ui-monospace,monospace;color:var(--muted)}#expiry-label{position:absolute;left:1010px;top:385px;font-size:27px;color:var(--muted)}#lease{height:4px;background:var(--lime);margin-top:31px;transform-origin:left}
+#receipt{position:absolute;left:740px;top:380px;width:420px;height:490px;padding:32px;background:#e9ece6;color:#11130f;border-radius:10px}#receipt .eyebrow{color:#54673e}#receipt h3{font-family:BounderDisplay;font-size:60px;line-height:1.05;margin:20px 0}.receipt-row{font-size:25px;padding:15px 0;border-top:1px solid #b2b9ab;display:flex;justify-content:space-between}#receipt-sources{position:absolute;left:120px;top:419px;width:440px}#receipt-sources div{font-size:31px;border:1px solid #59644c;border-radius:10px;padding:24px 30px;margin:16px 0}#reviewer{position:absolute;left:1370px;top:570px;font-size:31px}#receipt-lines{position:absolute;inset:0}
+#lab-frame{position:absolute;left:475px;top:295px;width:1325px;height:622px;overflow:hidden;border:1px solid #59644c;border-radius:14px;box-shadow:0 30px 100px #0005}#lab-frame img{width:1325px;height:auto;transform-origin:center top}#lab-copy{position:absolute;left:96px;top:420px;width:325px}#lab-copy p{font-size:30px;line-height:1.55;margin-top:30px}#s7 h2{font-size:81px}#lab-frame:before{content:'PUBLIC VERIFICATION LABORATORY';position:absolute;z-index:2;top:0;left:0;right:0;background:#11130f;padding:13px 22px;font:17px ui-monospace,monospace;letter-spacing:2px;color:#b4bba9}
+#closing-copy{position:absolute;left:96px;top:335px;width:800px}#closing-copy h2{position:static;font-size:103px;line-height:1.05}#closing-list{font-size:33px;line-height:1.9;margin-top:32px;color:#c5ccb9}#wordmark{position:absolute;left:96px;top:370px;width:700px;height:auto}#url{position:absolute;left:99px;top:657px;font-size:54px;color:var(--lime);letter-spacing:1px}#close-tag{position:absolute;left:102px;top:753px;font-size:28px;color:#c2cbb5}.progress{position:absolute;left:96px;top:932px;width:1728px;height:2px;background:var(--lime);transform-origin:left;z-index:20}
+</style></head><body>
+<div id="film" data-composition-id="film" data-duration="120" data-start="0" data-width="1920" data-height="1080" data-fps="30">
+<section id="s1" class="scene">
+<img id="opening-plate" class="photo" src="media/video-open-end.png" alt="Dusk plaza">
+<video id="opening-video" class="photo" src="media/video-open.mp4" muted playsinline preload="auto" data-start="0" data-duration="8" data-track-index="2"></video><div class="shade"></div><div class="brand">BOUNDER</div><div class="chapter">PHYSICAL ACTION</div><div id="boundary"></div><h1 class="hero-title">A boundary for<br>physical action</h1><div class="rule"></div>
+</section>
+<section id="s2" class="scene"><div class="brand">BOUNDER</div><div class="chapter">PROTECTIVE POLICY</div><h2>Authority narrows as it travels</h2><video id="authority-video" src="media/authority.mp4" muted playsinline preload="auto" data-start="16.633333" data-duration="11.966667" data-track-index="4"></video><p id="authority-caption">Creed Space Fleet translates intent into device-specific scope.</p><div class="rule"></div></section>
+<section id="s3" class="scene"><img class="photo" src="media/video-robot-end.png" alt="Graphite robotic arm"><video id="workcell-video" class="photo" src="media/video-robot.mp4" muted playsinline preload="auto" data-start="28.6" data-duration="8.041667" data-track-index="6"></video><div class="shade"></div><div class="brand">BOUNDER</div><div class="chapter">SIGNED ENVELOPE</div><h2>Signed. Device-bound.<br>Time-limited.</h2><div id="envelope" class="card"><h3>Policy verification</h3><div class="check"><span class="seal">✓</span>Authenticity<small>Signature</small></div><div class="check"><span class="seal">✓</span>Recipient<small>Device binding</small></div><div class="check"><span class="seal">✓</span>Validity<small>Current authority</small></div></div><div class="rule"></div></section>
+<section id="s4" class="scene"><video id="guardian-video" src="media/guardian.mp4" muted playsinline preload="auto" data-start="41.1" data-duration="14.566667" data-track-index="8"></video><div class="brand guardian-brand">BOUNDER</div></section>
+<section id="s5" class="scene"><div class="brand">BOUNDER</div><div class="chapter">RESILIENCE</div><h2>Connectivity carries evidence</h2><div id="network"><svg width="1728" height="485" viewBox="0 0 1728 485"><path id="audit-link" d="M380 221 H885" fill="none" stroke="#8e9589" stroke-width="2" stroke-dasharray="9 13"/><circle id="audit-packet" cx="392" cy="221" r="7" fill="#e9ece6"/></svg><div id="fleet" class="card"><h3>Fleet</h3><p class="fine">Audit channel</p></div><span id="audit-label">OBSERVATIONAL</span><div id="local" class="card"><h3>Local Guardian</h3><div id="valid" class="status"><span class="dot"></span>Evaluates verified authority</div><div id="hold" class="status"><span class="dot"></span>Holds on expired authority</div><div id="lease"></div></div><div id="expiry-label">Cached authority retains its expiry.</div></div><div class="rule"></div></section>
+<section id="s6" class="scene"><div class="brand">BOUNDER</div><div class="chapter">ACCOUNTABILITY</div><h2>Each decision leaves evidence</h2><svg id="receipt-lines" width="1920" height="1080"><path d="M560 483 H650 V595 H740 M560 605 H740 M560 728 H650 V605 H740 M1160 612 H1340" fill="none" stroke="#71815e" stroke-width="2"/></svg><div id="receipt-sources"><div>Request</div><div>Verified authority</div><div>Evaluated inputs</div></div><div id="receipt"><span class="eyebrow">SIGNED RECORD</span><h3>Decision receipt</h3><div class="receipt-row"><span>Outcome</span><span>Bounded</span></div><div class="receipt-row"><span>Inputs</span><span>Linked</span></div><div class="receipt-row"><span>Authority</span><span>Traceable</span></div></div><div id="reviewer">Review<br><span class="fine">Inspect what happened</span></div><div class="rule"></div></section>
+<section id="s7" class="scene"><div class="brand">BOUNDER</div><div class="chapter">BROWSER LABORATORY</div><h2>Explore the verification laboratory</h2><div id="lab-copy"><span class="chip">SIMULATION-ONLY</span><p>Recorded scenarios.<br>Published contracts.<br>Local verification.</p></div><div id="lab-frame"><img id="lab-image" src="media/laboratory.png" alt="Actual public Bounder browser laboratory"></div><div class="rule"></div></section>
+<section id="s8" class="scene"><img id="closing-plate" class="photo" src="media/video-close-end.png" alt="Same dusk plaza"><video id="closing-video" class="photo" src="media/video-close.mp4" muted playsinline preload="auto" data-start="99.333333" data-duration="8" data-track-index="13"></video><div class="shade"></div><div class="brand">BOUNDER</div><div id="closing-copy"><h2>From intention<br>to physical action</h2><p id="closing-list">Explicit authority<br>Local evaluation<br>Bounded response<br>Inspectable evidence</p></div><img id="wordmark" src="media/wordmark.svg" alt="Bounder"><p id="url">bounder.io</p><p id="close-tag">Explore the simulation and published contracts.</p><div class="rule"></div></section>
+<div class="progress"></div>
+</div>
+<script src="media/gsap.min.js"></script><script>
+const tl=gsap.timeline({paused:true});
+const beats=[[0,16.633333],[16.633333,28.6],[28.6,41.1],[41.1,55.666667],[55.666667,70.5],[70.5,84.1],[84.1,99.333333],[99.333333,120]];
+gsap.set('.scene',{autoAlpha:0});
+beats.forEach(([start,end],i)=>{const s='#s'+(i+1);tl.set(s,{autoAlpha:1},start);if(i<7)tl.set(s,{autoAlpha:0},end);if(i!==3)tl.fromTo(s+' h2, '+s+' .hero-title',{opacity:0,y:25},{opacity:1,y:0,duration:1.15,ease:'power2.out'},start+.35);});
+tl.fromTo('#s1 .hero-title',{opacity:0,y:35},{opacity:1,y:0,duration:1.5,ease:'power2.out'},1.2);
+tl.fromTo('#boundary',{opacity:0,scale:.85},{opacity:.6,scale:1,duration:3.5,ease:'power2.out'},6.8);
+tl.fromTo('#opening-plate',{scale:1},{scale:1.045,duration:8.633333,ease:'none'},8);
+tl.fromTo('#envelope',{opacity:0,y:24},{opacity:1,y:0,duration:.8},29.7);
+tl.fromTo('#envelope .check',{opacity:0,x:14},{opacity:1,x:0,duration:.65,stagger:1.3},30.7);
+tl.fromTo('#network',{opacity:0,y:20},{opacity:1,y:0,duration:1},56.6);
+tl.fromTo('#audit-packet',{x:0},{x:480,duration:2.1,ease:'none'},57.2);
+tl.to('#audit-link,#audit-packet',{opacity:0,duration:1.2},60.5);
+tl.to('#fleet,#audit-label',{opacity:.3,duration:1.2},60.5);
+tl.set('#hold',{display:'none'},0);tl.fromTo('#lease',{scaleX:1},{scaleX:0,duration:7,ease:'none'},62);
+tl.set('#valid',{display:'none'},69);tl.set('#hold',{display:'flex'},69);tl.to('#local',{borderColor:'#b83d26',duration:.5},69);
+tl.fromTo('#receipt-sources div',{opacity:0,x:-20},{opacity:1,x:0,duration:.7,stagger:.45},71.4);
+tl.fromTo('#receipt',{opacity:0,y:45,rotation:2},{opacity:1,y:0,rotation:0,duration:1.3,ease:'power2.out'},73.4);
+tl.fromTo('#receipt-lines,#reviewer',{opacity:0},{opacity:1,duration:1},75.5);
+tl.fromTo('#lab-frame',{opacity:0,y:35},{opacity:1,y:0,duration:1.2,ease:'power2.out'},85);
+tl.fromTo('#lab-copy',{opacity:0},{opacity:1,duration:1.1},85.4);
+tl.fromTo('#lab-image',{y:0},{y:-90,duration:11.5,ease:'power1.inOut'},86.6);
+tl.fromTo('#closing-copy',{opacity:0,y:25},{opacity:1,y:0,duration:1.2},100);
+tl.to('#closing-copy',{opacity:0,duration:.8},109.4);
+gsap.set('#wordmark,#url,#close-tag',{opacity:0});tl.to('#wordmark,#url,#close-tag',{opacity:1,duration:1.3,stagger:.25},110.4);
+tl.fromTo('#closing-plate',{scale:1},{scale:1.045,duration:12.666667,ease:'none'},107.333333);
+tl.fromTo('.progress',{scaleX:0},{scaleX:1,duration:120,ease:'none'},0);
+window.__timelines=window.__timelines||{};window.__timelines["film"]=tl;
+</script></body></html>

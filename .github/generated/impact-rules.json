@@ -109,6 +109,8 @@
         "schemas/creedspace-bounder-roundtrip-v1.schema.json",
         "data/**",
         "tests/policy-roundtrip.test.js",
+        "tests/policy-hybrid.test.js",
+        "tests/fixtures/**",
         "tests/receipt-bundle.test.js",
         "tests/simulator-contracts.test.js",
         "tests/staging-feed.test.js",

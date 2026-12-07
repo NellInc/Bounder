@@ -3,7 +3,7 @@
 <!-- wiki:type = seam -->
 <!-- wiki:scope = bounder -->
 <!-- wiki:created = 2026-08-31 -->
-<!-- wiki:updated = 2026-12-06 -->
+<!-- wiki:updated = 2026-12-07 -->
 <!-- wiki:status = active -->
 
 ## Summary
@@ -86,9 +86,13 @@ Recommended rules:
 
 ### Mirrored manipulator preview
 
-One contract family is published without producer derivation. The manipulator profile schema, its example profile and a signed golden vector are copied from the private producer, which does not yet list them in its evidence statement, so no derivation run covers their bytes. The schema's `$id` was moved under `https://www.bounder.io/schemas/` in this repository ahead of the producer, so that one schema is not yet byte-identical to its source, which breaks recommended rule 3 until the producer adopts the same bytes. Two compensating controls hold meanwhile: new release manifests record each of the three files as a recorded observation with an explicit limitation, and a unit test pins all three SHA-256 digests, so a re-keyed or re-signed vector cannot pass by carrying its own public key. The golden vector declares `creedspace-bounder-manipulator-golden/v1`, which the browser's policy verifier rejects, and no schema is published for its signed `creedspace-bounder-manipulator-policy/v1` payload. The family is not registered as a descriptor artifact: every artifact entry describes a producer-derived output, and registration follows producer adoption. (`scripts/generate-release-manifest-v2.mjs:46-52 "no producer derivation covers these bytes"`; `tests/receipt-bundle.test.js:107-112 "mirrored manipulator contract bytes match the pinned mirror"`; `runtime/policy/contracts.js:154 "unsupported vector version"`; `guides/INTEGRATION.md:50-72 "Manipulator profile preview"`)
+One contract family is published without producer derivation. The manipulator profile schema, its example profile and a signed golden vector are copied from the private producer, which does not yet list them in its evidence statement, so no derivation run covers their bytes. The schema's `$id` was moved under `https://www.bounder.io/schemas/` in this repository ahead of the producer, so that one schema is not yet byte-identical to its source, which breaks recommended rule 3 until the producer adopts the same bytes. Two compensating controls hold meanwhile: new release manifests record each of the three files as a recorded observation with an explicit limitation, and a unit test pins all three SHA-256 digests, so a re-keyed or re-signed vector cannot pass by carrying its own public key. The golden vector declares `creedspace-bounder-manipulator-golden/v1`, which the browser's policy verifier rejects, and no schema is published for its signed `creedspace-bounder-manipulator-policy/v1` payload. The family is not registered as a descriptor artifact: every artifact entry describes a producer-derived output, and registration follows producer adoption. (`scripts/generate-release-manifest-v2.mjs:46-52 "no producer derivation covers these bytes"`; `tests/receipt-bundle.test.js:107-112 "mirrored manipulator contract bytes match the pinned mirror"`; `runtime/policy/contracts.js:155 "unsupported vector version"`; `guides/INTEGRATION.md:50-72 "Manipulator profile preview"`)
 
 The website has closed schemas and independent semantic validators. The producer exporter copies the canonical contracts and regenerates the three derived website artifacts from a clean immutable producer commit; the website verifier checks every declared hash and byte. (`schemas/bounder.receipt.v1.schema.json:1-20`; `runtime/simulator/contracts-core.js:464-559`; `scripts/verify-producer-derivation.mjs:104-140`)
+
+### Hybrid post-quantum policy envelope
+
+The browser policy verifier also accepts a `creedspace-bounder-hybrid-golden/v2` vector whose `creedspace-bounder-envelope/v2` envelope carries the creed-hybrid-sig-v1 `Ed25519+ML-DSA-65` signature, and only when both the Web Crypto Ed25519 half and the vendored ML-DSA-65 half verify under a pinned hybrid Fleet key. No such key is pinned, so the public site still refuses every hybrid envelope; the unit suite supplies the key of a fleet-server-signed fixture explicitly. The ML-DSA code is the lockfile-pinned `@noble/post-quantum` release, relinked under `vendor/noble/` and loaded only on the hybrid path. No v2 envelope schema is mirrored under `schemas/` until the producer publishes one through derivation. (`runtime/policy/contracts.js:146 "HYBRID_GOLDEN_VERSION"`; `runtime/policy/contracts.js:215 "TRUSTED_FLEET_HYBRID_KEY = null"`; `runtime/policy/contracts.js:222 "loadMLDSA65"`; `runtime/policy/contracts.js:225 "verifyHybridSignature"`; `tests/policy-hybrid.test.js:73 "verifies only under a pinned hybrid key"`; `tests/policy-hybrid.test.js:136 "vendored noble modules match"`)
 
 ## Release Provenance v2
 
@@ -123,7 +127,7 @@ Historical manifests remain byte-immutable and retain their original semantics. 
 
 ### Release status
 
-Every version from 1.0.0 to 1.2.2, plus 1.2.4 and 1.2.6 through 1.2.11, has a sealed manifest in `release/`. Versions 1.2.3 and 1.2.5 were published without sealed manifests; their changes were carried into 1.2.4 and 1.2.6 respectively. Git tags stop at v1.1.1. The changelog names the prior sealing manifest, and a unit test refuses a changelog that calls a sealed release unsealed, except the current `VERSION`, whose commit-A heading must stand at its own seal commit B. (`CHANGELOG.md:3 "(source candidate, unsealed)"`; `CHANGELOG.md:14-16 "bounder-reference-v1.2.11.manifest.json"`; `tests/release-manifest.test.js:1029-1074 "the changelog never calls a sealed release unsealed"`)
+Every version from 1.0.0 to 1.2.2, plus 1.2.4 and 1.2.6 through 1.2.11, has a sealed manifest in `release/`. Versions 1.2.3 and 1.2.5 were published without sealed manifests; their changes were carried into 1.2.4 and 1.2.6 respectively. Git tags stop at v1.1.1. The changelog names the prior sealing manifest, and a unit test refuses a changelog that calls a sealed release unsealed, except the current `VERSION`, whose commit-A heading must stand at its own seal commit B. (`CHANGELOG.md:3 "(source candidate, unsealed)"`; `CHANGELOG.md:22-24 "bounder-reference-v1.2.11.manifest.json"`; `tests/release-manifest.test.js:1029-1074 "the changelog never calls a sealed release unsealed"`)
 
 ## Cross-Repository Verification
 

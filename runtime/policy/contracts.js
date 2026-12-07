@@ -142,7 +142,8 @@ export const validatePolicy = (policy) => {
   });
 };
 
-export const verifyEnvelope = async (vector, { cryptoImpl = globalThis.crypto } = {}) => {
+export const verifyEnvelope = async (vector, { cryptoImpl = globalThis.crypto, ...hybridOptions } = {}) => {
+  if (isPlainObject(vector) && vector.version === HYBRID_GOLDEN_VERSION) return verifyHybridEnvelope(vector, { cryptoImpl, ...hybridOptions });
   let vectorSnapshot;
   let envelope;
   let payloadBytes;
@@ -181,6 +182,10 @@ export const verifyEnvelope = async (vector, { cryptoImpl = globalThis.crypto } 
     throw withStage(error instanceof Error ? error : new Error("Ed25519 signature verification failed"), "signature");
   }
 
+  return verifiedPolicyResult(envelope, payloadBytes, cryptoImpl);
+};
+
+const verifiedPolicyResult = async (envelope, payloadBytes, cryptoImpl) => {
   try {
     const policy = parseStrictJSON(payloadBytes, "signed payload");
     const validity = validatePolicy(policy);
@@ -195,4 +200,92 @@ export const verifyEnvelope = async (vector, { cryptoImpl = globalThis.crypto } 
   } catch (error) {
     throw withStage(error, "policy");
   }
+};
+
+// creed-hybrid-sig-v1: Ed25519 and pure ML-DSA-65 (FIPS 204, empty context) over the same
+// payload bytes, and both must verify. The hybrid only ever travels in envelope v2.
+export const ENVELOPE_VERSION_V2 = "creedspace-bounder-envelope/v2";
+
+export const HYBRID_GOLDEN_VERSION = "creedspace-bounder-hybrid-golden/v2";
+
+export const HYBRID_ALGORITHM = "Ed25519+ML-DSA-65";
+
+// No hybrid Fleet key is pinned for the public site yet, so every hybrid envelope is refused
+// until one is provisioned here as { id, base64 } (1984 bytes: Ed25519 || ML-DSA-65).
+export const TRUSTED_FLEET_HYBRID_KEY = null;
+
+const HYBRID_PUBLIC_KEY_BYTES = 32 + 1952;
+
+const HYBRID_SIGNATURE_BYTES = 64 + 3309;
+
+// Imported only for a hybrid envelope, so the Ed25519 path never loads the ML-DSA code.
+const loadMLDSA65 = async () => (await import("../../vendor/noble/post-quantum/ml-dsa.js")).ml_dsa65;
+
+// creed-hybrid-sig-v1 section 2: exact lengths, then both components over the same bytes.
+export const verifyHybridSignature = async (publicKeyBytes, signatureBytes, messageBytes, {
+  cryptoImpl = globalThis.crypto,
+  mldsa65 = undefined
+} = {}) => {
+  if (publicKeyBytes?.byteLength !== HYBRID_PUBLIC_KEY_BYTES || signatureBytes?.byteLength !== HYBRID_SIGNATURE_BYTES) return false;
+  if (!cryptoImpl?.subtle) throw new Error("this browser cannot verify Ed25519 signatures");
+  let verifier = mldsa65;
+  if (!verifier) {
+    try {
+      verifier = await loadMLDSA65();
+    } catch {
+      throw new Error("this browser cannot verify ML-DSA-65 signatures");
+    }
+  }
+  const key = await cryptoImpl.subtle.importKey("raw", publicKeyBytes.subarray(0, 32), { name: "Ed25519" }, false, ["verify"]);
+  const classical = await cryptoImpl.subtle.verify({ name: "Ed25519" }, key, signatureBytes.subarray(0, 64), messageBytes);
+  let postQuantum = false;
+  try {
+    postQuantum = verifier.verify(signatureBytes.subarray(64), messageBytes, publicKeyBytes.subarray(32)) === true;
+  } catch {
+    postQuantum = false;
+  }
+  return classical === true && postQuantum;
+};
+
+const verifyHybridEnvelope = async (vector, {
+  cryptoImpl = globalThis.crypto,
+  trustedHybridKey = TRUSTED_FLEET_HYBRID_KEY,
+  mldsa65 = undefined
+} = {}) => {
+  let envelope;
+  let payloadBytes;
+  let signatureBytes;
+  let publicKeyBytes;
+  try {
+    const vectorSnapshot = snapshotJSON(vector, "golden vector");
+    assertExactKeys(vectorSnapshot, ["version", "producer", "public_key", "envelope"], "golden vector");
+    assertString(vectorSnapshot.producer, "golden vector producer", { max: 128 });
+    envelope = vectorSnapshot.envelope;
+    assertExactKeys(envelope, ["envelope_version", "algorithm", "payload", "signature", "public_key_id"], "signed envelope");
+    if (envelope.envelope_version !== ENVELOPE_VERSION_V2 || envelope.algorithm !== HYBRID_ALGORITHM) throw new Error("unsupported signed envelope");
+    if (!trustedHybridKey || envelope.public_key_id !== trustedHybridKey.id) throw new Error("untrusted Fleet signing key ID");
+    payloadBytes = decodeBase64(envelope.payload, "payload", { maxBytes: MAX_VECTOR_BYTES });
+    signatureBytes = decodeBase64(envelope.signature, "signature", { maxBytes: HYBRID_SIGNATURE_BYTES });
+    publicKeyBytes = decodeBase64(vectorSnapshot.public_key, "public key", { maxBytes: HYBRID_PUBLIC_KEY_BYTES });
+    if (signatureBytes.byteLength !== HYBRID_SIGNATURE_BYTES || publicKeyBytes.byteLength !== HYBRID_PUBLIC_KEY_BYTES) {
+      throw new Error("signed envelope dimensions are invalid");
+    }
+  } catch (error) {
+    throw withStage(error, "envelope");
+  }
+
+  try {
+    const trustedKeyBytes = decodeBase64(trustedHybridKey.base64, "trusted Fleet hybrid public key", { maxBytes: HYBRID_PUBLIC_KEY_BYTES });
+    if (!equalBytes(publicKeyBytes, trustedKeyBytes)) throw new Error("untrusted Fleet public key");
+    if (!await verifyHybridSignature(publicKeyBytes, signatureBytes, payloadBytes, { cryptoImpl, mldsa65 })) {
+      throw new Error("Ed25519+ML-DSA-65 signature verification failed");
+    }
+  } catch (error) {
+    if (error?.name === "NotSupportedError") {
+      throw withStage(new Error("this browser cannot verify Ed25519 signatures"), "signature");
+    }
+    throw withStage(error instanceof Error ? error : new Error("Ed25519+ML-DSA-65 signature verification failed"), "signature");
+  }
+
+  return verifiedPolicyResult(envelope, payloadBytes, cryptoImpl);
 };

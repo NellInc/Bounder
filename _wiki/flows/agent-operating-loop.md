@@ -3,7 +3,7 @@
 <!-- wiki:type = flow -->
 <!-- wiki:scope = bounder -->
 <!-- wiki:created = 2026-08-31 -->
-<!-- wiki:updated = 2026-12-06 -->
+<!-- wiki:updated = 2026-12-07 -->
 <!-- wiki:status = active -->
 
 ## Summary
@@ -135,7 +135,7 @@ Unit suites write their receipts into scratch directories rather than into the w
 
 Reproducible simulator findings from outside the team arrive through `.github/ISSUE_TEMPLATE/operator-demo.yml`, which frames them as reports about recorded reference evidence and browser presentation rather than about deployed Guardian hardware. (`.github/ISSUE_TEMPLATE/operator-demo.yml:1-9 "Operator demonstration finding"`)
 
-That template, `design/**`, the frozen `docs/` snapshot and the working notes under `artifacts/` are covered by the `repository_provenance` impact rule, whose commands are `unit` and `docs_check`: none of them ships in any artifact, so only a documentation citation or a unit check that reads them (the issue-template routing, the historical-page checks) can be wrong. Changing them needs no build, browser, or release proof. (`system/bounder-system.v1.json:1649 "repository_provenance"`)
+That template, `design/**`, the frozen `docs/` snapshot and the working notes under `artifacts/` are covered by the `repository_provenance` impact rule, whose commands are `unit` and `docs_check`: none of them ships in any artifact, so only a documentation citation or a unit check that reads them (the issue-template routing, the historical-page checks) can be wrong. Changing them needs no build, browser, or release proof. (`system/bounder-system.v1.json:1652 "repository_provenance"`)
 
 A changed path that no impact rule describes selects the complete `verify` gate rather than an empty plan, and a unit test fails when any tracked file falls outside every rule, so a new file cannot pass the changed-path gate without running anything. (`scripts/lib/system-model.mjs:224-245 "Fail closed"`; `tests/system-model.test.js:90-96 "every tracked path is covered by an impact rule"`)
 
