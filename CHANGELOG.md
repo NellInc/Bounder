@@ -1,6 +1,17 @@
 # Changelog
 
-## 1.2.11 · 2026-12-06 (source candidate, unsealed)
+## 1.2.12 · 2026-12-07 (source candidate, unsealed)
+
+Responsive desktop breakpoint alignment so narrow desktop and split-screen browser windows stay in desktop layout instead of collapsing vertically.
+
+### Fixed
+
+- Lowered single-column collapse breakpoints for homepage/interior sections (`.intro`, `.section-heading`, `.section-safety`, `.guardian-pattern`, `.interior-intro`, `.policy-layout`) and simulator panels (`.workbench-heading`, `.fleet-control-panel`, `.resilience-console`, `.policy-roundtrip-heading`) to Bounder's declared `760px` band so widths above `760px` remain in desktop layout.
+- Recorded the immutable `1.2.11` manifest digest in `scripts/generate-release-manifest-v2.mjs`.
+
+## 1.2.11 · 2026-12-06
+
+Sealed by `release/bounder-reference-v1.2.11.manifest.json`.
 
 Site-wide presentation polish, simulator workbench instrumentation, and 3D architectural maquette upgrades.
 
