@@ -459,13 +459,9 @@ a[target="_blank"]::after {
 .js .hero-interlock.is-armed .il-check-3 { animation: il-land 1000ms ease 1370ms both; }
 .js .hero-interlock.is-armed .il-check-4 { animation: il-land 1000ms ease 1480ms both; }
 
-/* Beat 3 — approach, and the boundary it meets. */
+/* Beat 3: approach, and the boundary it meets. */
 .js .hero-interlock.is-armed .il-vector { animation: il-draw-vector 700ms cubic-bezier(0.3, 0.85, 0.2, 1) 1950ms backwards; }
-.js .hero-interlock.is-armed .il-gate {
-  animation:
-    il-fade 400ms ease 2550ms backwards,
-    il-gate-breathe 4200ms ease-in-out 5200ms infinite;
-}
+.js .hero-interlock.is-armed .il-gate { animation: il-fade 400ms ease 2550ms backwards; }
 
 /* Beat 4 — held. It stops at the line before anything is refused. */
 .js .hero-interlock.is-armed .il-held {
@@ -502,10 +498,6 @@ a[target="_blank"]::after {
 @keyframes il-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @keyframes il-fade { from { opacity: 0; } }
 @keyframes il-pop { from { opacity: 0; transform: scale(0.6); } }
-@keyframes il-gate-breathe {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.72; }
-}
 
 .hero-content {
   position: relative;
@@ -513,16 +505,6 @@ a[target="_blank"]::after {
   align-self: center;
   width: min(calc(100% - 3rem), var(--content));
   margin: 3rem auto 0;
-}
-
-.section-label,
-.status-kicker {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 .hero h1 {
@@ -747,10 +729,6 @@ a[target="_blank"]::after {
   margin-bottom: 0;
 }
 
-.section-label {
-  color: var(--ink-soft);
-}
-
 .section-heading {
   display: grid;
   grid-template-columns: 180px minmax(0, 720px);
@@ -789,8 +767,8 @@ a[target="_blank"]::after {
 
 .intro {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr) 290px;
-  gap: 2rem;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: clamp(2rem, 5vw, 4rem);
   align-items: start;
 }
 
@@ -807,24 +785,9 @@ a[target="_blank"]::after {
   border-top: 3px solid var(--safety);
 }
 
-.status-block .status-kicker {
-  display: inline-flex;
-  gap: 0.5rem;
-  align-items: center;
-  color: var(--safety);
-}
-
-.status-block .status-kicker::before {
-  width: 0.45rem;
-  height: 0.45rem;
-  background: var(--safety);
-  border-radius: 50%;
-  content: "";
-}
-
 .status-block strong {
   display: block;
-  margin: 0.75rem 0 0.4rem;
+  margin: 0 0 0.45rem;
   font-family: var(--font-display);
   font-size: 1.5rem;
   line-height: 1.08;
@@ -880,7 +843,6 @@ a[target="_blank"]::after {
   z-index: 1;
 }
 
-.section-dark .section-label,
 .section-dark .section-heading > p {
   color: rgba(255, 255, 255, 0.6);
 }
@@ -1062,15 +1024,6 @@ a[target="_blank"]::after {
   max-width: 820px;
 }
 
-.continuity-kicker {
-  margin: 0 0 1.2rem;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
 .continuity-heading h2 {
   max-width: 780px;
   margin: 0;
@@ -1113,13 +1066,6 @@ a[target="_blank"]::after {
 
 .continuity[data-state="verified"] .continuity-state::before {
   background: var(--ink);
-  box-shadow: 0 0 0 4px rgba(17, 19, 15, 0.14);
-  animation: live-dot-pulse 2600ms ease-in-out infinite;
-}
-
-@keyframes live-dot-pulse {
-  0%, 100% { box-shadow: 0 0 0 3px rgba(17, 19, 15, 0.16); }
-  50% { box-shadow: 0 0 0 7px rgba(17, 19, 15, 0.04); }
 }
 
 .continuity[data-state="unavailable"] .continuity-state::before {
@@ -1442,8 +1388,8 @@ a[target="_blank"]::after {
 .section-safety {
   position: relative;
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr) minmax(320px, 0.8fr);
-  gap: 2rem;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.8fr);
+  gap: clamp(2rem, 5vw, 4rem);
   width: 100%;
   max-width: none;
   padding-right: max(1.5rem, calc((100vw - var(--content)) / 2));
@@ -1452,10 +1398,6 @@ a[target="_blank"]::after {
   background:
     radial-gradient(ellipse 75% 90% at 12% 10%, rgba(255, 255, 255, 0.08) 0%, transparent 65%),
     linear-gradient(180deg, #b83d26 0%, #a5341f 100%);
-}
-
-.section-safety .section-label {
-  color: rgba(255, 255, 255, 0.92);
 }
 
 .section-safety p {
@@ -1589,8 +1531,8 @@ a[target="_blank"]::after {
 
 .interior-intro {
   display: grid;
-  grid-template-columns: 180px minmax(0, 850px);
-  gap: 1.5rem 2rem;
+  grid-template-columns: minmax(0, 850px);
+  gap: 1.5rem;
   padding-bottom: clamp(4rem, 8vw, 7rem);
   border-bottom: 1px solid var(--line);
 }
@@ -1607,7 +1549,6 @@ a[target="_blank"]::after {
 }
 
 .interior-intro > p:last-child {
-  grid-column: 2;
   max-width: 700px;
   margin: 0;
   color: var(--ink-soft);
@@ -1854,7 +1795,7 @@ a[target="_blank"]::after {
 }
 
 .policy-aside > p:last-child {
-  margin-top: 1.5rem;
+  margin-top: 0;
   color: var(--ink-soft);
   font-family: var(--font-mono);
   font-size: 0.8rem;
@@ -1990,10 +1931,6 @@ a[target="_blank"]::after {
   .interior-intro,
   .policy-layout {
     grid-template-columns: 1fr;
-  }
-
-  .interior-intro > p:last-child {
-    grid-column: 1;
   }
 
   .policy-aside {
@@ -2259,8 +2196,7 @@ a[target="_blank"]::after {
 
   /* The interlock's resting state is already the resolved frame, so suppressing the
      animation leaves the composition intact rather than empty. */
-  .hero-interlock *,
-  .continuity-state::before {
+  .hero-interlock * {
     animation: none !important;
   }
 
@@ -2286,7 +2222,6 @@ a[target="_blank"]::after {
 @media (forced-colors: active) {
   .brand-lockup,
   .interior-page:not(.simulator-page) .site-header .brand-lockup,
-  .status-block .status-kicker::before,
   .contact-context li::before,
   .form-consent input:checked::before,
   .continuity .continuity-state::before,
@@ -2371,7 +2306,6 @@ a[target="_blank"]::after {
   /* Headings sit inside wrappers, so the wrappers must hold on to what follows them too. */
   h2,
   h3,
-  .section-label,
   .section-heading,
   .continuity-heading,
   .home-simulator-heading {
