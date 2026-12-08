@@ -1,6 +1,18 @@
 # Changelog
 
-## 1.2.12 · 2026-12-08 (source candidate, unsealed)
+## 1.2.13 · 2026-12-08 (source candidate, unsealed)
+
+Applied the LLM UI Smells audit across published pages and stylesheets and added automated UI-smells and MP4 faststart guards to the static sitebuilder (`scripts/build-site.mjs`).
+
+### Changed
+
+- Removed decorative uppercase eyebrows, glow/blur chrome, and performative marketing phrasing from `index.html`, `simulator.html`, `contact.html`, `privacy.html`, `terms.html`, `styles.css`, and `simulator.css` while preserving the sealed v1.2.12 `bounder-explainer-v2.mp4` film and poster.
+- Added automated UI-smells and MP4 faststart/non-empty validation to `scripts/build-site.mjs` with unit coverage in `tests/publication.test.js`.
+- Recorded the immutable `1.2.12` manifest digest in `scripts/generate-release-manifest-v2.mjs`.
+
+## 1.2.12 · 2026-12-08
+
+Sealed by `release/bounder-reference-v1.2.12.manifest.json`.
 
 Upgraded v2 homepage explainer film aligned with the codified "Flight Test Ledger" design system and live v1.2.11 simulator, plus responsive desktop breakpoint alignment so narrow desktop and split-screen browser windows stay in desktop layout instead of collapsing vertically.
 

@@ -32,7 +32,8 @@ export const HISTORICAL_MANIFEST_SHA256 = Object.freeze({
   "release/bounder-reference-v1.2.8.manifest.json": "100732763ffa20c0fbbb9248217b9dd59d06b78e15525e2fb1b009d86fd53468",
   "release/bounder-reference-v1.2.9.manifest.json": "1e826d91ba790800b4fb8d95dafeba9d70c5ce70d8c41226f12cdfbd27afb2e0",
   "release/bounder-reference-v1.2.10.manifest.json": "e81e912cb551f0f219f5c8e4dcafd04f96dadba943012235b34ba92ed9184d6c",
-  "release/bounder-reference-v1.2.11.manifest.json": "c21aa149a12a7262c6a30f83b9bbc6a5aa7185c5eaa7addbda2ac21e322911cf"
+  "release/bounder-reference-v1.2.11.manifest.json": "c21aa149a12a7262c6a30f83b9bbc6a5aa7185c5eaa7addbda2ac21e322911cf",
+  "release/bounder-reference-v1.2.12.manifest.json": "2b1b1992fbbaa1f2f329b29a8794c35972581caa70f21b83ad0dba61e5660bc2"
 });
 
 const execFileAsync = promisify(execFile);
