@@ -107,7 +107,6 @@
       <div class="hero-grid" aria-hidden="true"></div>
 
       <div class="hero-content">
-        <p class="section-label">Bounder simulator</p>
         <h1 id="hero-title">Watch the<br>boundary hold.</h1>
         <p class="hero-summary">Replay recorded interlock decisions in a simulated town: fifteen scenarios, a hundred simulated Guardians, and the signed evidence behind every outcome.</p>
         <div class="hero-actions">
@@ -137,7 +136,6 @@
         </div>
         <div class="operator-tour-copy" aria-live="polite">
           <span class="visually-hidden" data-tour-position-announcement>Step 1 of 6.</span>
-          <span class="fleet-kicker">Guided operator demonstration</span>
           <h3 id="operator-tour-title" data-tour="title">Inspect the recorded baseline</h3>
           <p data-tour="summary">Start with a permitted recovery state and inspect the recorded decision receipt.</p>
           <p class="operator-tour-proof"><strong>Inspect:</strong> <span data-tour="proof">The issuer, subject, sequence, evidence age, and policy hash.</span></p>
@@ -163,7 +161,6 @@
         <div class="simulator-stage">
           <canvas tabindex="0" role="application" aria-roledescription="3D scene" aria-keyshortcuts="W A S D Q E" aria-describedby="scene-explanation-text simulator-navigation-help" aria-label="Three-dimensional simulation of an autonomous aircraft flying above a detailed town while Bounder evaluates local protection rules"></canvas>
           <section class="scene-explanation" aria-labelledby="scene-explanation-title" hidden>
-            <span class="section-label">Accessible explanation</span>
             <h3 id="scene-explanation-title">Read the boundary</h3>
             <p id="scene-explanation-text" data-scene-explanation>Choose a scenario to inspect its recorded result.</p>
             <p>The spatial scene is illustrative. The adjacent receipt states the recorded cause and device-specific response.</p>
@@ -195,8 +192,7 @@
         </div>
         <aside class="decision-panel" aria-labelledby="decision-title">
           <div class="decision-header">
-            <h3 id="decision-title" class="visually-hidden">Decision receipt</h3>
-            <div class="section-label">Decision receipt</div>
+            <h3 id="decision-title" class="decision-title">Decision receipt</h3>
             <span class="receipt-source">Loading recorded interlock receipt</span>
             <strong class="decision-outcome">Pending</strong>
             <code class="decision-code">evidence_pending</code>
@@ -246,9 +242,8 @@
       <details class="evidence-disclosure" id="fleet-evidence"><summary><strong>Fleet evidence</strong><span>Inspect recorded Guardians</span></summary>
 <section class="fleet-control-panel" aria-labelledby="fleet-control-title">
         <div>
-          <h3 id="fleet-control-title" class="visually-hidden">Recorded Fleet evidence</h3>
-          <span class="fleet-kicker">Creed Space Fleet</span>
-          <strong>One protective rule, recorded as locally enforced by every Guardian.</strong>
+          <h3 id="fleet-control-title" class="visually-hidden">Recorded Creed Space Fleet evidence</h3>
+          <strong>One Creed Space Fleet protective rule, recorded as locally enforced by every Guardian.</strong>
           <small class="fleet-source" data-fleet-source>Loading software pilot evidence</small>
         </div>
         <dl class="fleet-metrics">
@@ -276,7 +271,6 @@
         <div class="policy-roundtrip-heading">
           <div>
             <h3 id="policy-roundtrip-title" class="visually-hidden">Policy round trip</h3>
-            <span class="fleet-kicker">Creed Space contract round trip</span>
             <strong>Verify signed Fleet authority before it reaches motion.</strong>
             <p>The published example is historical: its signature can verify while its expired policy remains held. Load that vector or inspect compatible JSON. Bounder verifies the exact Ed25519-signed payload bytes, validates the device policy, and links the policy profile to a recorded interlock receipt from the Go engine. The selected file stays in this browser.</p>
           </div>
@@ -317,7 +311,6 @@
         <div class="resilience-heading">
           <div>
             <h3 id="resilience-title" class="visually-hidden">Fleet resilience laboratory</h3>
-            <span class="fleet-kicker">Fleet resilience laboratory</span>
             <strong>Break something on purpose. Replay how each recorded boundary held.</strong>
             <p>The local laboratory streams contract-checked Fleet events. The public demonstrator replays the same deterministic evidence when no laboratory endpoint is present. Audit signatures remain recorded rather than authenticated because this fixture includes no audit public key. METTLE, named in some scenarios, is the assurance-evidence tier a signed policy can require.</p>
           </div>
@@ -375,24 +368,20 @@
     </section>
 
     <section class="rules-context section" aria-labelledby="rules-title">
-      <div class="section-heading">
-        <div class="section-label">Why Bounder</div>
+      <div class="section-heading section-heading-offset">
         <h2 id="rules-title">A narrow component with a serious job.</h2>
         <p>Between the decision and the motion, Bounder asks one question: is this change authorised, current, and within policy? If not, the requested change does not happen, and a device-specific safe response takes over. In this simulation, the rules that protect people can only hold a request; none of them can grant one.</p>
       </div>
       <div class="rules-context-grid">
         <article>
-          <span>People</span>
           <h3>Protect people</h3>
           <p>A hospital, a school, a person with hands raised: any of these can stop an otherwise valid command. Protection overrides permission.</p>
         </article>
         <article>
-          <span>Separation</span>
           <h3>Keep separation</h3>
           <p>The authenticated positions of the operator’s own teams, and the minimum distance kept from them, are checked at the last point of control, where a mistake costs most.</p>
         </article>
         <article>
-          <span>Operations</span>
           <h3>Enforce ordinary limits</h3>
           <p>Altitude, weather, battery, identity, geography, time of day, communications: each is a first-class reason to hold. Routine limits deserve the same rigour as emergency ones.</p>
         </article>

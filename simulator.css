@@ -51,12 +51,8 @@
   padding-block: clamp(3rem, 6vw, 5rem) clamp(2.25rem, 4vw, 3.25rem);
 }
 
-.simulator-page .hero .section-label {
-  color: var(--signal);
-}
-
 .simulator-page .hero h1 {
-  margin: 0.9rem 0 1.2rem;
+  margin: 0 0 1.2rem;
   font-size: clamp(3.2rem, 6.4vw, 5.8rem);
   line-height: 0.88;
 }
@@ -218,10 +214,6 @@
   transform: scaleX(0.16666);
   transform-origin: left center;
   transition: transform 220ms ease;
-}
-
-.operator-tour-copy .fleet-kicker {
-  color: color-mix(in srgb, var(--ink) 66%, transparent);
 }
 
 .operator-tour-copy h3 {
@@ -652,11 +644,8 @@
   display: none;
 }
 
-.scene-explanation .section-label {
-  color: var(--ink-soft);
-}
-
 .scene-explanation h3 {
+  margin-top: 0;
   font: 700 clamp(1.4rem, 3vw, 2.3rem)/1.15 var(--font-display);
 }
 
@@ -790,9 +779,13 @@
   border-top-color: #356419;
 }
 
-.decision-panel .section-label {
+.decision-title {
+  margin: 0;
   color: var(--ink-soft);
-  font-size: 0.74rem;
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 .receipt-source {
@@ -1105,16 +1098,6 @@
 
 .resilience-lab:not([hidden]) + .evidence-unavailable {
   display: none;
-}
-
-.fleet-kicker {
-  display: block;
-  margin-bottom: 0.45rem;
-  color: var(--signal);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
 }
 
 /* Evidence file links are a list of separate targets, not prose: each gets its own
@@ -2111,17 +2094,8 @@
   border-right: 0;
 }
 
-.rules-context-grid span {
-  color: var(--safety);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 .rules-context-grid h3 {
-  margin: 2rem 0 0.7rem;
+  margin: 0 0 0.7rem;
 }
 
 .rules-context-grid p {
@@ -2192,7 +2166,6 @@
   .resilience-console,
   .policy-roundtrip-heading { grid-template-columns: 1fr; }
   .resilience-detail { border-right: 0; border-bottom: 1px solid var(--line-light); }
-  .rules-context .section-heading > .section-label { margin-bottom: 0.9rem; }
   .simulator-grid { grid-template-columns: minmax(0, 1fr); }
   .simulator-stage { aspect-ratio: 4 / 3; }
   .scene-toolbar label { margin-left: 0; }
@@ -2214,7 +2187,6 @@
   /* A compact card, so a phone shows the step, its controls and the stage it describes together. */
   .operator-tour { grid-template-columns: 1fr; gap: 0.75rem; padding: 1rem; }
   .operator-tour-progress span { margin-bottom: 0.4rem; }
-  .operator-tour-copy .fleet-kicker { display: none; }
   .operator-tour-copy > p { margin-top: 0.45rem; line-height: 1.45; }
   .operator-tour-feedback { margin-top: 0.45rem; }
   .operator-tour-actions { grid-column: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 0; }
