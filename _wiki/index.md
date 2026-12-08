@@ -3,7 +3,7 @@
 <!-- wiki:type = index -->
 <!-- wiki:scope = bounder -->
 <!-- wiki:created = 2026-05-23 -->
-<!-- wiki:updated = 2026-12-06 -->
+<!-- wiki:updated = 2026-12-08 -->
 
 ## Systems
 - [[bounder:systems/system-architecture]] — Canonical abstraction tower, authority owners, planes, invariants, and repository roles (updated: 2026-12-06)
@@ -15,7 +15,7 @@
 - [[bounder:generated/task-routes]] — Generated changed-path, component, command, and proof routes, including CLI helper and browser fixture coverage (updated: 2026-12-06)
 
 ## Seams
-- [[bounder:seams/evidence-provenance]] — Producer, publisher, deployment, live, and physical proof boundaries; isolated main-only producer verification; mirrored manipulator preview; inventory-hash definition; release, deployment and tag status (updated: 2026-12-06)
+- [[bounder:seams/evidence-provenance]] — Producer, publisher, deployment, live, and physical proof boundaries; isolated main-only producer verification; mirrored manipulator preview; inventory-hash definition; release, deployment and tag status (updated: 2026-12-08)
 
 ## Domain
 - [[bounder:domain/physical-interlock]] — Physical-interlock problem, vocabulary, and invariants (updated: 2026-11-25)

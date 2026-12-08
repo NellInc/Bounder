@@ -484,10 +484,10 @@ test("visitor-facing copy names the recorded receipt one way, without bare 'Go r
 
 const readExplainer = (path) => readFile(new URL(`../${path}`, import.meta.url));
 
-test("the published explainer preserves the accepted corrected master", async () => {
-  const bytes = await readExplainer("assets/video/bounder-explainer-v1.mp4");
-  assert.equal(bytes.byteLength, 43726947);
-  assert.equal(createHash("sha256").update(bytes).digest("hex"), "1b90d7e36e503fbcb4ec531a152925cdbf3d9a33b60f62cff57b002773545b04");
+test("the published explainer preserves the accepted v2 master", async () => {
+  const bytes = await readExplainer("assets/video/bounder-explainer-v2.mp4");
+  assert.equal(bytes.byteLength, 29137355);
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), "9d9cf1e71ab7122f4305faeeb77389e0dcb21a56b682a77be6a4cbeca8493632");
 });
 
 test("the homepage offers preloaded native playback, captions and the complete transcript", async () => {
@@ -495,7 +495,7 @@ test("the homepage offers preloaded native playback, captions and the complete t
   const player = html.match(/<video\b[\s\S]*?<\/video>/u)?.[0] ?? "";
   assert.match(player, /controls playsinline preload="auto"/u);
   assert.doesNotMatch(player, /\b(?:autoplay|loop|muted)\b/u);
-  assert.match(player, /poster="assets\/video\/bounder-explainer-v1.jpg"/u);
+  assert.match(player, /poster="assets\/video\/bounder-explainer-v2.jpg"/u);
   assert.match(player, /kind="captions"[^>]*srclang="en"[^>]*default/u);
   assert.match(html, /href="#explainer">Watch the film/u);
   const transcript = html.match(/<div class="explainer-transcript-copy">([\s\S]*?)<\/div>/u)?.[1] ?? "";

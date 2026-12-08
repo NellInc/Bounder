@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-
+const port = /^[1-9]\d{3,4}$/u.test(process.env.BOUNDER_PLAYWRIGHT_PORT || "") && Number(process.env.BOUNDER_PLAYWRIGHT_PORT) <= 65535 ? Number(process.env.BOUNDER_PLAYWRIGHT_PORT) : 4173;
 export default defineConfig({
   testDir: "./tests/browser",
   timeout: 30_000,
@@ -10,7 +10,7 @@ export default defineConfig({
   retries: 0,
   reporter: process.env.CI ? "github" : "list",
   use: {
-    baseURL: "http://127.0.0.1:4173",
+    baseURL: `http://127.0.0.1:${port}`,
     browserName: "chromium",
     // Continuous filmstrip readbacks can stall software WebGL under host pressure.
     // Keep DOM/source traces and the explicit visual QA captures instead.
@@ -26,8 +26,8 @@ export default defineConfig({
     // killed by SIGTERM/SIGKILL never signals it; serve-site exits when its parent pid changes
     // (exitWithParent), which only happens if the shell is not in between.
     command:
-      "npm run build && exec node scripts/serve-site.mjs --root _site --host 127.0.0.1 --port 4173",
-    url: "http://127.0.0.1:4173/",
+      `npm run build && exec node scripts/serve-site.mjs --root _site --host 127.0.0.1 --port ${port}`,
+    url: `http://127.0.0.1:${port}/`,
     reuseExistingServer: false,
     timeout: 120_000,
   },
