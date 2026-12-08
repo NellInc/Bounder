@@ -1,13 +1,23 @@
 # Changelog
 
-## 1.2.12 · 2026-12-07 (source candidate, unsealed)
+## 1.2.12 · 2026-12-08 (source candidate, unsealed)
 
-Responsive desktop breakpoint alignment so narrow desktop and split-screen browser windows stay in desktop layout instead of collapsing vertically.
+Upgraded v2 homepage explainer film aligned with the codified "Flight Test Ledger" design system and live v1.2.11 simulator, plus responsive desktop breakpoint alignment so narrow desktop and split-screen browser windows stay in desktop layout instead of collapsing vertically.
+
+### Changed
+
+- Replaced the homepage explainer master and poster with `assets/video/bounder-explainer-v2.mp4` (`29.1 MB`, faststart H.264 1080p30) and `assets/video/bounder-explainer-v2.jpg`, preserving the verified two-minute narration, licensed Suno Pro score, and 40-cue English captions (`assets/video/bounder-explainer-v1.vtt`) while upgrading all eight chapters to the zero-radius Mineral Paper and Deep Charcoal Olive design system, smooth alpha-composited cinema plates, live v1.2.11 3D simulator and dark 100-Guardian Fleet console captures, authentic signed receipt digests, and subtle synchronized telemetry sound accents.
+- Updated `index.html` VideoObject metadata and `<video>` sources, `assets/video/README.md`, and pinned explainer integrity assertions in `tests/site-quality.test.js`.
+- Renewed `.well-known/security.txt` expiry to `2027-12-07T00:00:00.000Z`.
 
 ### Fixed
 
 - Lowered single-column collapse breakpoints for homepage/interior sections (`.intro`, `.section-heading`, `.section-safety`, `.guardian-pattern`, `.interior-intro`, `.policy-layout`) and simulator panels (`.workbench-heading`, `.fleet-control-panel`, `.resilience-console`, `.policy-roundtrip-heading`) to Bounder's declared `760px` band so widths above `760px` remain in desktop layout.
 - Recorded the immutable `1.2.11` manifest digest in `scripts/generate-release-manifest-v2.mjs`.
+
+### Proof limits
+
+- Deployed Guardian performance, Fleet backend integration, hardware safety and human or regulatory review remain unverified.
 
 ## 1.2.11 · 2026-12-06
 
