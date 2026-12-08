@@ -674,7 +674,7 @@ export async function buildSite({
     maxEntries,
     maxTotalBytes
   });
-
+  await validatePublishedAssets({ root: absoluteRoot, snapshot, fsApi });
   await fsApi.mkdir(dirname(absoluteOutput), { recursive: true });
   const lock = `${absoluteOutput}.lock`;
   let lockHeld = false;
@@ -863,6 +863,176 @@ export function isPublicationJunk(name, parent) {
     throw new Error(`Stray file under a public path: ${path}. Dot-prefixed files and editor artefacts are never published; remove it or move it out of the allowlisted tree.`);
   }
   return false;
+}
+
+const SKIPPED_UI_SMELL_PATH = /(?:^|\/)(?:vendor|node_modules|_backups|archive)\//i;
+const CSS_SMELL_RULES = Object.freeze([
+  ["decorative eyebrow/kicker selector", /\.(?:section-label|status-kicker|continuity-kicker|fleet-kicker|section-kicker|eyebrow|kicker|overline)(?=[^a-zA-Z0-9_-]|$)/i],
+  ["pulsing dot keyframe or badge animation", /@keyframes\s+[a-z0-9_-]*pulse[a-z0-9_-]*\b|\.(?:pulse-dot|status-dot)(?=[^a-zA-Z0-9_-]|$)|\banimate-(?:pulse|ping)\b/i],
+  ["generic purple/indigo aurora styling", /#(?:6366f1|8b5cf6|7c3aed)\b|\.(?:aurora(?:-blob|-bg)?)(?=[^a-zA-Z0-9_-]|$)/i]
+]);
+const HTML_SMELL_RULES = Object.freeze([
+  ["decorative eyebrow/kicker class", /\bclass\s*=\s*["'][^"']*\b(?:section-label|status-kicker|continuity-kicker|fleet-kicker|section-kicker|eyebrow|kicker|overline)\b/i],
+  ["pulsing status badge or fake telemetry", /\bclass\s*=\s*["'][^"']*\b(?:animate-pulse|animate-ping|pulse-dot|status-dot)\b|\b(?:SYSTEM ONLINE|LIVE TELEMETRY)\b/i],
+  ["generic purple/indigo aurora styling", /#(?:6366f1|8b5cf6|7c3aed)\b|\b(?:indigo-500|violet-500|FloatingOrbs|MorphBlob)\b|\bclass\s*=\s*["'][^"']*\baurora(?:-blob|-bg)?\b/i]
+]);
+const HTML_TEXT_SMELL_RULES = Object.freeze([
+  ["performative startup hype copy", /\b(?:supercharge|unleash|revolutionize|cutting-edge|next-generation)\b|\bit(?:'|\u2019)s not just a\b/i],
+  ["stack/framework leakage in UI copy", /\b(?:Built with (?:React|Vite|Hugo)|100% Client-Side WebAssembly)\b/i]
+]);
+const UI_CHROME_BLOCKS = /<(?:h[1-4]|button|nav)\b[^>]*>[\s\S]*?<\/(?:h[1-4]|button|nav)>/gi;
+const UI_HEADING_EMOJI = /[🚀✨💡🔥🎯⚡📊]/u;
+
+export function findUiSmells(relativePath, source) {
+  if (SKIPPED_UI_SMELL_PATH.test(relativePath)) return [];
+  const lower = relativePath.toLowerCase();
+  const findings = [];
+  if (lower.endsWith(".css")) {
+    for (const [label, pattern] of CSS_SMELL_RULES) {
+      if (pattern.test(source)) findings.push(`${relativePath}: ${label}`);
+    }
+    return findings;
+  }
+  if (!lower.endsWith(".html")) return findings;
+  for (const [label, pattern] of HTML_SMELL_RULES) {
+    if (pattern.test(source)) findings.push(`${relativePath}: ${label}`);
+  }
+  for (const [block] of source.matchAll(UI_CHROME_BLOCKS)) {
+    if (UI_HEADING_EMOJI.test(block)) {
+      findings.push(`${relativePath}: decorative emoji in UI heading, button, or nav`);
+      break;
+    }
+  }
+  const visibleText = source.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ");
+  for (const [label, pattern] of HTML_TEXT_SMELL_RULES) {
+    if (pattern.test(visibleText)) findings.push(`${relativePath}: ${label}`);
+  }
+  return findings;
+}
+
+function readMp4Boxes(bytes, start = 0, end = bytes.length) {
+  const boxes = [];
+  let offset = start;
+  while (offset + 8 <= end) {
+    let size = bytes.readUInt32BE(offset);
+    const type = bytes.subarray(offset + 4, offset + 8).toString("ascii");
+    let header = 8;
+    if (size === 1 && offset + 16 <= end) {
+      size = Number(bytes.readBigUInt64BE(offset + 8));
+      header = 16;
+    } else if (size === 0) {
+      size = end - offset;
+    }
+    if (size < header || offset + size > end) break;
+    boxes.push({ type, offset, size, dataStart: offset + header, end: offset + size });
+    offset += size;
+  }
+  return boxes;
+}
+
+function readDurationBox(bytes, box) {
+  const version = bytes[box.dataStart];
+  const timescaleOffset = box.dataStart + (version === 1 ? 20 : 12);
+  const durationOffset = box.dataStart + (version === 1 ? 24 : 16);
+  const needed = durationOffset + (version === 1 ? 8 : 4);
+  if (needed > box.end) return null;
+  const timescale = bytes.readUInt32BE(timescaleOffset);
+  if (!timescale) return null;
+  const duration = version === 1 ? Number(bytes.readBigUInt64BE(durationOffset)) : bytes.readUInt32BE(durationOffset);
+  return duration / timescale;
+}
+
+export function inspectMp4Media(bytes) {
+  const topBoxes = readMp4Boxes(bytes);
+  const moov = topBoxes.find(({ type }) => type === "moov") ?? null;
+  const mdat = topBoxes.find(({ type }) => type === "mdat") ?? null;
+  let durationSec = null;
+  const tracks = new Map();
+  if (moov) {
+    for (const box of readMp4Boxes(bytes, moov.dataStart, moov.end)) {
+      if (box.type === "mvhd") durationSec = readDurationBox(bytes, box);
+      if (box.type !== "trak") continue;
+      const mdia = readMp4Boxes(bytes, box.dataStart, box.end).find(({ type }) => type === "mdia");
+      if (!mdia) continue;
+      let handler = null;
+      let trackDuration = null;
+      for (const child of readMp4Boxes(bytes, mdia.dataStart, mdia.end)) {
+        if (child.type === "hdlr" && child.dataStart + 12 <= child.end) {
+          handler = bytes.subarray(child.dataStart + 8, child.dataStart + 12).toString("ascii");
+        } else if (child.type === "mdhd") {
+          trackDuration = readDurationBox(bytes, child);
+        }
+      }
+      if (handler) tracks.set(handler, trackDuration);
+    }
+  }
+  return {
+    moovOffset: moov ? moov.offset : -1,
+    mdatOffset: mdat ? mdat.offset : -1,
+    mdatBytes: mdat ? mdat.end - mdat.dataStart : 0,
+    durationSec,
+    tracks
+  };
+}
+
+export function parseLastVttEndSeconds(text) {
+  let maxEnd = 0;
+  for (const [, hours, minutes, seconds] of text.matchAll(/(?:\d{2}:)?\d{2}:\d{2}\.\d{3}\s+-->\s+(?:(\d{2}):)?(\d{2}):(\d{2}\.\d{3})/gu)) {
+    const end = Number(hours || 0) * 3600 + Number(minutes) * 60 + Number(seconds);
+    if (end > maxEnd) maxEnd = end;
+  }
+  return maxEnd;
+}
+
+export function validateShippedMp4(relativePath, bytes, vttText = null) {
+  if (!bytes || bytes.length === 0) return [`${relativePath}: MP4 file is empty`];
+  const info = inspectMp4Media(bytes);
+  const issues = [];
+  if (info.moovOffset < 0 || info.mdatOffset < 0 || info.mdatBytes <= 0) {
+    issues.push(`${relativePath}: MP4 is missing a valid moov/mdat payload`);
+    return issues;
+  }
+  if (info.moovOffset > info.mdatOffset) {
+    issues.push(`${relativePath}: MP4 is not faststart (moov atom must precede mdat)`);
+  }
+  if (!info.tracks.has("vide") || !info.tracks.has("soun")) {
+    issues.push(`${relativePath}: MP4 must contain both video (vide) and audio (soun) streams`);
+  } else {
+    const videoDuration = info.tracks.get("vide");
+    const audioDuration = info.tracks.get("soun");
+    if (videoDuration && audioDuration && Math.abs(videoDuration - audioDuration) > 3.5) {
+      issues.push(`${relativePath}: MP4 audio/video duration mismatch (${audioDuration.toFixed(2)}s vs ${videoDuration.toFixed(2)}s)`);
+    }
+  }
+  if (vttText !== null && info.durationSec !== null) {
+    const lastCueEnd = parseLastVttEndSeconds(vttText);
+    if (lastCueEnd > 0 && info.durationSec + 0.5 < lastCueEnd) {
+      issues.push(`${relativePath}: MP4 duration (${info.durationSec.toFixed(2)}s) is shorter than companion VTT end (${lastCueEnd.toFixed(2)}s)`);
+    }
+  }
+  return issues;
+}
+
+export async function validatePublishedAssets({ root = canonicalRoot, snapshot, fsApi = defaultFileSystem }) {
+  const filePaths = new Set(snapshot.filter(({ type }) => type === "file").map(({ path }) => path));
+  const violations = [];
+  for (const relativePath of filePaths) {
+    const lower = relativePath.toLowerCase();
+    if ((lower.endsWith(".html") || lower.endsWith(".css")) && !SKIPPED_UI_SMELL_PATH.test(relativePath)) {
+      const source = await fsApi.readFile(resolveContainedPath(root, relativePath, "public UI file"), "utf8");
+      violations.push(...findUiSmells(relativePath, source));
+    } else if (lower.endsWith(".mp4")) {
+      const bytes = await fsApi.readFile(resolveContainedPath(root, relativePath, "public MP4 file"));
+      const vttPath = `${relativePath.slice(0, -4)}.vtt`;
+      const vttText = filePaths.has(vttPath)
+        ? await fsApi.readFile(resolveContainedPath(root, vttPath, "public VTT file"), "utf8")
+        : null;
+      violations.push(...validateShippedMp4(relativePath, bytes, vttText));
+    }
+  }
+  if (violations.length > 0) {
+    throw new Error(`Publication quality gate failed:\n${violations.map((item) => `  - ${item}`).join("\n")}`);
+  }
 }
 
 export function isMainModule(argvPath = process.argv[1]) {

@@ -13,11 +13,16 @@ import {
   canonicalPublicPaths,
   canonicalRoot,
   defaultFileSystem,
+  findUiSmells,
+  inspectMp4Media,
   inspectPublicTree,
   inspectTree,
+  parseLastVttEndSeconds,
   runBuildSiteCli,
   sweepOrphanedScratch,
-  validateSafeRelativePath
+  validatePublishedAssets,
+  validateSafeRelativePath,
+  validateShippedMp4
 } from "../scripts/build-site.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -1035,4 +1040,121 @@ test("the site publishes an RFC 9116 security.txt that routes reports to private
   const released = Date.parse(`${newest}T00:00:00Z`);
   assert.ok(expires > released, "security.txt has expired relative to the newest release");
   assert.ok(expires - released <= 366 * 24 * 60 * 60 * 1000, "security.txt expires more than a year after the newest release");
+});
+
+function mp4Box(type, payload) {
+  const header = Buffer.alloc(8);
+  header.writeUInt32BE(8 + payload.length, 0);
+  header.write(type, 4, 4, "ascii");
+  return Buffer.concat([header, payload]);
+}
+
+function mp4DurationPayload(durationSec, timescale = 1000, version = 0) {
+  if (version === 1) {
+    const buf = Buffer.alloc(32);
+    buf[0] = 1;
+    buf.writeUInt32BE(timescale, 20);
+    buf.writeBigUInt64BE(BigInt(Math.round(durationSec * timescale)), 24);
+    return buf;
+  }
+  const buf = Buffer.alloc(20);
+  buf.writeUInt32BE(timescale, 12);
+  buf.writeUInt32BE(Math.round(durationSec * timescale), 16);
+  return buf;
+}
+
+function makeSyntheticMp4({ faststart = true, durationSec = 60, tracks = [["vide", 60], ["soun", 60]], mdatPayload = Buffer.from("media"), version = 0 } = {}) {
+  const trakBoxes = tracks.map(([handler, dur]) => {
+    const hdlrPayload = Buffer.alloc(12);
+    hdlrPayload.write(handler, 8, 4, "ascii");
+    const mdia = mp4Box("mdia", Buffer.concat([
+      mp4Box("mdhd", mp4DurationPayload(dur, 1000, version)),
+      mp4Box("hdlr", hdlrPayload)
+    ]));
+    return mp4Box("trak", mdia);
+  });
+  const moov = mp4Box("moov", Buffer.concat([
+    mp4Box("mvhd", mp4DurationPayload(durationSec, 1000, version)),
+    ...trakBoxes
+  ]));
+  const mdat = mp4Box("mdat", mdatPayload);
+  const ftyp = mp4Box("ftyp", Buffer.from("isom\0\0\x02\0"));
+  return Buffer.concat(faststart ? [ftyp, moov, mdat] : [ftyp, mdat, moov]);
+}
+
+test("the LLM UI smells gate blocks banned kickers, pulse keyframes, purple aurora, heading emojis, hype copy, and stack leakage", async (t) => {
+  assert.deepEqual(findUiSmells("vendor/third-party.css", ".eyebrow { color: #6366f1; }"), []);
+  assert.deepEqual(findUiSmells("data/notes.txt", "Supercharge"), []);
+  assert.deepEqual(findUiSmells("styles.css", "body { color: #11130f; }"), []);
+  assert.deepEqual(findUiSmells("index.html", "<h1>Bounder</h1><p>Calm prose with ✨ emoji in paragraph text.</p>"), []);
+
+  assert.equal(findUiSmells("styles.css", ".section-label { text-transform: uppercase; }").length, 1);
+  assert.equal(findUiSmells("styles.css", ".status-kicker::before { content: ''; }").length, 1);
+  assert.equal(findUiSmells("styles.css", ".continuity-kicker, .fleet-kicker { font-size: 12px; }").length, 1);
+  assert.equal(findUiSmells("styles.css", "@keyframes live-dot-pulse { 0% { opacity: 1; } }").length, 1);
+  assert.equal(findUiSmells("styles.css", ".hero { background: #6366f1; }").length, 1);
+  assert.equal(findUiSmells("styles.css", ".aurora-blob { filter: blur(80px); }").length, 1);
+
+  assert.equal(findUiSmells("index.html", "<p class=\"eyebrow\">Intro</p>").length, 1);
+  assert.equal(findUiSmells("index.html", "<span class=\"animate-pulse\">LIVE</span>").length, 1);
+  assert.equal(findUiSmells("index.html", "<span>SYSTEM ONLINE</span>").length, 1);
+  assert.equal(findUiSmells("index.html", "<div style=\"color:#8b5cf6\"></div>").length, 1);
+  assert.equal(findUiSmells("index.html", "<h2>🚀 Launch now</h2>").length, 1);
+  assert.equal(findUiSmells("index.html", "<button>✨ Run</button>").length, 1);
+  assert.equal(findUiSmells("index.html", "<nav><a href=\"/\">⚡ Home</a></nav>").length, 1);
+  assert.equal(findUiSmells("index.html", "<p>Supercharge your safety workflow.</p>").length, 1);
+  assert.equal(findUiSmells("index.html", "<p>It's not just a gate.</p>").length, 1);
+  assert.equal(findUiSmells("index.html", "<footer>Built with React</footer>").length, 1);
+
+  const fixture = await makeFixture();
+  t.after(() => fs.rm(fixture.base, { recursive: true, force: true }));
+  await fs.writeFile(join(fixture.root, "public", "bad.html"), "<p class=\"section-label\">Overview</p><h1>Unleash safety</h1>");
+  await assert.rejects(
+    buildSite({ ...fixture, publicPaths: ["public"], logger: quietLogger }),
+    /Publication quality gate failed:[\s\S]*decorative eyebrow\/kicker class[\s\S]*performative startup hype copy/
+  );
+  await assertPriorArtifactPreserved(fixture);
+});
+
+test("the shipped MP4 integrity gate enforces faststart, non-empty media, video+audio streams, and VTT duration parity", async (t) => {
+  const valid = makeSyntheticMp4({ faststart: true, durationSec: 120, tracks: [["vide", 120], ["soun", 120]] });
+  const validV1 = makeSyntheticMp4({ faststart: true, durationSec: 90, tracks: [["vide", 90], ["soun", 90]], version: 1 });
+  const vtt = "WEBVTT\n\n00:00:01.000 --> 00:01:55.000\nCaption line.\n";
+  assert.deepEqual(validateShippedMp4("assets/video/demo.mp4", valid, vtt), []);
+  assert.deepEqual(validateShippedMp4("assets/video/demo-v1.mp4", validV1, null), []);
+  assert.equal(inspectMp4Media(valid).moovOffset < inspectMp4Media(valid).mdatOffset, true);
+  assert.equal(parseLastVttEndSeconds("WEBVTT\n\n01:02.500 --> 01:05.250\nShort\n"), 65.25);
+
+  assert.match(validateShippedMp4("empty.mp4", Buffer.alloc(0)).join("\n"), /empty/);
+  assert.match(validateShippedMp4("broken.mp4", Buffer.from("not-an-mp4")).join("\n"), /missing a valid moov\/mdat/);
+  assert.match(validateShippedMp4("empty-mdat.mp4", makeSyntheticMp4({ mdatPayload: Buffer.alloc(0) })).join("\n"), /missing a valid moov\/mdat/);
+
+  const slowstart = makeSyntheticMp4({ faststart: false });
+  assert.match(validateShippedMp4("slow.mp4", slowstart).join("\n"), /not faststart/);
+
+  const silent = makeSyntheticMp4({ tracks: [["vide", 60]] });
+  assert.match(validateShippedMp4("silent.mp4", silent).join("\n"), /both video \(vide\) and audio \(soun\)/);
+
+  const mismatched = makeSyntheticMp4({ tracks: [["vide", 60], ["soun", 50]] });
+  assert.match(validateShippedMp4("drift.mp4", mismatched).join("\n"), /audio\/video duration mismatch/);
+
+  const truncated = makeSyntheticMp4({ durationSec: 40, tracks: [["vide", 40], ["soun", 40]] });
+  assert.match(validateShippedMp4("short.mp4", truncated, vtt).join("\n"), /shorter than companion VTT end/);
+
+  const fixture = await makeFixture();
+  t.after(() => fs.rm(fixture.base, { recursive: true, force: true }));
+  await fs.writeFile(join(fixture.root, "public", "clip.mp4"), slowstart);
+  await fs.writeFile(join(fixture.root, "public", "clip.vtt"), vtt);
+  await assert.rejects(
+    buildSite({ ...fixture, publicPaths: ["public"], logger: quietLogger }),
+    /Publication quality gate failed:[\s\S]*not faststart/
+  );
+  await assertPriorArtifactPreserved(fixture);
+
+  await fs.writeFile(join(fixture.root, "public", "clip.mp4"), valid);
+  await buildSite({ ...fixture, publicPaths: ["public"], logger: quietLogger });
+  await validatePublishedAssets({
+    root: fixture.root,
+    snapshot: await inspectPublicTree({ root: fixture.root, publicPaths: ["public"] })
+  });
 });
