@@ -124,8 +124,20 @@ async function fetchText(fetchImpl, url, timeoutMs, { maxBytes = MAX_LIVE_RESPON
   };
 }
 
-function hasHtmlAttr(html, pattern) {
-  return pattern.test(html);
+function extractMetaUrls(html, tagName, keyAttr, keyValue, valueAttr) {
+  const tagPattern = tagName === "link" ? /<link\b[^>]*>/giu : /<meta\b[^>]*>/giu;
+  const keyPattern = keyAttr === "rel" ? /\brel=(?:"([^"]*)"|'([^']*)')/iu : /\bproperty=(?:"([^"]*)"|'([^']*)')/iu;
+  const valPattern = valueAttr === "href" ? /\bhref=(?:"([^"]*)"|'([^']*)')/iu : /\bcontent=(?:"([^"]*)"|'([^']*)')/iu;
+  const matches = [];
+  for (const [tag] of html.matchAll(tagPattern)) {
+    const keyMatch = keyPattern.exec(tag);
+    const key = (keyMatch?.[1] ?? keyMatch?.[2] ?? "").trim().toLowerCase();
+    if (key !== keyValue) continue;
+    const valMatch = valPattern.exec(tag);
+    const value = valMatch?.[1] ?? valMatch?.[2];
+    if (value !== undefined) matches.push(value);
+  }
+  return matches;
 }
 
 export async function observeLive({ url, apexUrl = "", full = false, expectedVersion, fetchImpl = fetch, timeoutMs = REQUEST_TIMEOUT_MS, now = () => Date.now() }) {
@@ -144,12 +156,11 @@ export async function observeLive({ url, apexUrl = "", full = false, expectedVer
 
   const extra = {};
   if (full) {
-    const escapedBase = base.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
     if (home.status === 200) {
-      if (!hasHtmlAttr(home.body, new RegExp(`<link\\b[^>]*\\brel=["']canonical["'][^>]*\\bhref=["']${escapedBase}["']`, "iu"))) {
+      if (!extractMetaUrls(home.body, "link", "rel", "canonical", "href").includes(base)) {
         failures.push(`homepage missing canonical link for ${base}`);
       }
-      if (!hasHtmlAttr(home.body, new RegExp(`<meta\\b[^>]*\\bproperty=["']og:url["'][^>]*\\bcontent=["']${escapedBase}["']`, "iu"))) {
+      if (!extractMetaUrls(home.body, "meta", "property", "og:url", "content").includes(base)) {
         failures.push(`homepage missing og:url metadata for ${base}`);
       }
     }

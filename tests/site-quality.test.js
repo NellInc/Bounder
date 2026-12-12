@@ -189,7 +189,7 @@ test("the required quality check has a unique name and deployment observes the p
   assert.match(deployedJob, /persist-credentials: false/);
   assert.match(deployedJob, /node-version-file: \.nvmrc/);
   assert.doesNotMatch(deployedJob, /npm ci/, "check:live uses only Node built-ins and needs no dependency install on the deploy runner");
-  assert.match(deployedJob, /run: npm run check:live -- --url https:\/\/www\.bounder\.io --attempts 10/);
+  assert.match(deployedJob, /run: npm run check:live -- --url https:\/\/www\.bounder\.io --apex-url https:\/\/bounder\.io --full --attempts 10/);
   assert.ok(deployedJob.indexOf("actions/deploy-pages@") < deployedJob.indexOf("run: npm run check:live"), "the observation must follow deployment");
   assert.doesNotMatch(deployedJob, /continue-on-error: true/, "failed live observation must fail the deployment result");
 });
