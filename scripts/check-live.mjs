@@ -3,11 +3,12 @@ import { join } from "node:path";
 
 import { isMainModule, repositoryRoot } from "./lib/cli-helpers.mjs";
 
-// Read-only post-deployment observation: does the site at --url serve this checkout's VERSION?
-// It sends two GET requests per attempt and writes nothing, so a deploy workflow or an operator
-// can run it after publication to turn "deployed" into "verified in the served bytes". It checks
-// publication only; it says nothing about the continuity feed, whose own /health endpoint
-// reports freshness.
+// Read-only post-deployment observation: verifies that the site at --url serves this checkout's
+// VERSION, homepage HTML, and (with --full / --apex-url) canonical metadata, custom 404 page,
+// /simulator.html, /.well-known/security.txt, and apex redirect to the canonical origin. It sends
+// GET requests only and writes nothing, turning "deployed" into "verified in the served bytes".
+// It checks publication only; it says nothing about the continuity feed, whose own /health
+// endpoint reports freshness.
 
 export const DEFAULT_ATTEMPTS = 1;
 export const DEFAULT_DELAY_MS = 20_000;
@@ -15,18 +16,36 @@ export const REQUEST_TIMEOUT_MS = 15_000;
 export const MAX_LIVE_RESPONSE_BYTES = 2 * 1024 * 1024;
 const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
 
+function parsePlainHttpUrl(raw, flagName) {
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error(`${flagName} is not a URL: ${raw}`);
+  }
+  if (!["https:", "http:"].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error(`${flagName} must be a plain http(s) origin or path without credentials, query or fragment`);
+  }
+  return parsed;
+}
+
 export function parseCheckLiveArguments(args) {
-  const options = { url: "", expectVersion: "", attempts: DEFAULT_ATTEMPTS, delayMs: DEFAULT_DELAY_MS, json: false };
+  const options = { url: "", apexUrl: "", expectVersion: "", attempts: DEFAULT_ATTEMPTS, delayMs: DEFAULT_DELAY_MS, json: false, full: false };
   for (let index = 0; index < args.length; index += 1) {
     const name = args[index];
     if (name === "--json") {
       options.json = true;
       continue;
     }
-    if (!["--url", "--expect-version", "--attempts", "--delay-ms"].includes(name)) throw new Error(`unknown check:live argument: ${name}`);
+    if (name === "--full") {
+      options.full = true;
+      continue;
+    }
+    if (!["--url", "--apex-url", "--expect-version", "--attempts", "--delay-ms"].includes(name)) throw new Error(`unknown check:live argument: ${name}`);
     const value = args[index += 1];
     if (!value) throw new Error(`${name} requires a value`);
     if (name === "--url") options.url = value;
+    else if (name === "--apex-url") options.apexUrl = value;
     else if (name === "--expect-version") options.expectVersion = value;
     else {
       const number = Number(value);
@@ -36,15 +55,8 @@ export function parseCheckLiveArguments(args) {
     }
   }
   if (!options.url) throw new Error("missing --url");
-  let parsed;
-  try {
-    parsed = new URL(options.url);
-  } catch {
-    throw new Error(`--url is not a URL: ${options.url}`);
-  }
-  if (!["https:", "http:"].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash) {
-    throw new Error("--url must be a plain http(s) origin or path without credentials, query or fragment");
-  }
+  parsePlainHttpUrl(options.url, "--url");
+  if (options.apexUrl) parsePlainHttpUrl(options.apexUrl, "--apex-url");
   if (options.expectVersion && !VERSION_PATTERN.test(options.expectVersion)) throw new Error("--expect-version must be a release version such as 1.2.4");
   return options;
 }
@@ -87,8 +99,8 @@ async function readBoundedText(response, maxBytes = MAX_LIVE_RESPONSE_BYTES) {
   return new TextDecoder("utf-8").decode(combined);
 }
 
-async function fetchText(fetchImpl, url, timeoutMs, maxBytes = MAX_LIVE_RESPONSE_BYTES) {
-  const expectedOrigin = new URL(url).origin;
+async function fetchText(fetchImpl, url, timeoutMs, { maxBytes = MAX_LIVE_RESPONSE_BYTES, allowedOrigins } = {}) {
+  const origins = allowedOrigins || [new URL(url).origin];
   const response = await fetchImpl(url, {
     method: "GET",
     redirect: "follow",
@@ -96,24 +108,44 @@ async function fetchText(fetchImpl, url, timeoutMs, maxBytes = MAX_LIVE_RESPONSE
     headers: { "cache-control": "no-cache" },
     signal: AbortSignal.timeout(timeoutMs)
   });
+  let finalOrigin = null;
   if (response.url) {
-    const finalOrigin = new URL(response.url).origin;
-    if (finalOrigin !== expectedOrigin) {
+    finalOrigin = new URL(response.url).origin;
+    if (!origins.includes(finalOrigin)) {
       await response.body?.cancel?.();
-      throw new Error(`redirected across origins from ${expectedOrigin} to ${finalOrigin}`);
+      throw new Error(`redirected across origins from ${origins[0]} to ${finalOrigin}`);
     }
   }
   return {
     status: response.status,
+    finalOrigin,
     contentType: response.headers.get("content-type") || "",
     body: await readBoundedText(response, maxBytes)
   };
 }
 
-export async function observeLive({ url, expectedVersion, fetchImpl = fetch, timeoutMs = REQUEST_TIMEOUT_MS, now = () => Date.now() }) {
+function extractMetaUrls(html, tagName, keyAttr, keyValue, valueAttr) {
+  const tagPattern = tagName === "link" ? /<link\b[^>]*>/giu : /<meta\b[^>]*>/giu;
+  const keyPattern = keyAttr === "rel" ? /\brel=(?:"([^"]*)"|'([^']*)')/iu : /\bproperty=(?:"([^"]*)"|'([^']*)')/iu;
+  const valPattern = valueAttr === "href" ? /\bhref=(?:"([^"]*)"|'([^']*)')/iu : /\bcontent=(?:"([^"]*)"|'([^']*)')/iu;
+  const matches = [];
+  for (const [tag] of html.matchAll(tagPattern)) {
+    const keyMatch = keyPattern.exec(tag);
+    const key = (keyMatch?.[1] ?? keyMatch?.[2] ?? "").trim().toLowerCase();
+    if (key !== keyValue) continue;
+    const valMatch = valPattern.exec(tag);
+    const value = valMatch?.[1] ?? valMatch?.[2];
+    if (value !== undefined) matches.push(value);
+  }
+  return matches;
+}
+
+export async function observeLive({ url, apexUrl = "", full = false, expectedVersion, fetchImpl = fetch, timeoutMs = REQUEST_TIMEOUT_MS, now = () => Date.now() }) {
   const base = url.endsWith("/") ? url : `${url}/`;
+  const canonicalOrigin = new URL(base).origin;
+  const stamp = now();
   // A unique query string asks any CDN in front of the site for a fresh copy of VERSION.
-  const versionUrl = new URL(`VERSION?live-check=${now()}`, base).href;
+  const versionUrl = new URL(`VERSION?live-check=${stamp}`, base).href;
   const [version, home] = await Promise.all([fetchText(fetchImpl, versionUrl, timeoutMs), fetchText(fetchImpl, base, timeoutMs)]);
   const observedVersion = version.status === 200 ? version.body.trim() : null;
   const failures = [];
@@ -121,11 +153,55 @@ export async function observeLive({ url, expectedVersion, fetchImpl = fetch, tim
   else if (observedVersion !== expectedVersion) failures.push(`served VERSION is ${JSON.stringify(observedVersion.slice(0, 40))}, expected ${expectedVersion}`);
   if (home.status !== 200) failures.push(`homepage returned HTTP ${home.status}`);
   else if (!/^text\/html\b/iu.test(home.contentType)) failures.push(`homepage content type is ${home.contentType || "missing"}`);
-  return { observed_version: observedVersion, homepage_status: home.status, failures };
+
+  const extra = {};
+  if (full) {
+    if (home.status === 200) {
+      if (!extractMetaUrls(home.body, "link", "rel", "canonical", "href").includes(base)) {
+        failures.push(`homepage missing canonical link for ${base}`);
+      }
+      if (!extractMetaUrls(home.body, "meta", "property", "og:url", "content").includes(base)) {
+        failures.push(`homepage missing og:url metadata for ${base}`);
+      }
+    }
+    const [secTxt, simulator, notFound] = await Promise.all([
+      fetchText(fetchImpl, new URL(`.well-known/security.txt?live-check=${stamp}`, base).href, timeoutMs),
+      fetchText(fetchImpl, new URL(`simulator.html?live-check=${stamp}`, base).href, timeoutMs),
+      fetchText(fetchImpl, new URL(`__bounder-live-check-404-${stamp}__`, base).href, timeoutMs)
+    ]);
+    extra.security_txt_status = secTxt.status;
+    extra.simulator_status = simulator.status;
+    extra.not_found_status = notFound.status;
+    if (secTxt.status !== 200) failures.push(`/.well-known/security.txt returned HTTP ${secTxt.status}`);
+    else if (!/^text\/plain\b/iu.test(secTxt.contentType)) failures.push(`/.well-known/security.txt content type is ${secTxt.contentType || "missing"}`);
+    else if (!/^Contact:\s+\S+/imu.test(secTxt.body) || !/^Canonical:\s+\S+/imu.test(secTxt.body)) {
+      failures.push("/.well-known/security.txt missing required Contact or Canonical field");
+    }
+    if (simulator.status !== 200) failures.push(`/simulator.html returned HTTP ${simulator.status}`);
+    else if (!/^text\/html\b/iu.test(simulator.contentType)) failures.push(`/simulator.html content type is ${simulator.contentType || "missing"}`);
+    if (notFound.status !== 404) failures.push(`custom 404 probe returned HTTP ${notFound.status}, expected 404`);
+    else if (!/^text\/html\b/iu.test(notFound.contentType)) failures.push(`custom 404 content type is ${notFound.contentType || "missing"}`);
+  }
+
+  if (apexUrl) {
+    const apexTarget = apexUrl.endsWith("/") ? apexUrl : `${apexUrl}/`;
+    const apexOrigin = new URL(apexTarget).origin;
+    const apex = await fetchText(fetchImpl, apexTarget, timeoutMs, { allowedOrigins: [canonicalOrigin, apexOrigin] });
+    extra.apex_status = apex.status;
+    extra.apex_final_origin = apex.finalOrigin;
+    if (apex.status !== 200) failures.push(`apex ${apexTarget} returned HTTP ${apex.status}`);
+    else if (apex.finalOrigin && apex.finalOrigin !== canonicalOrigin) {
+      failures.push(`apex ${apexTarget} resolved to ${apex.finalOrigin}, expected ${canonicalOrigin}`);
+    }
+  }
+
+  return { observed_version: observedVersion, homepage_status: home.status, ...extra, failures };
 }
 
 export async function checkLive({
   url,
+  apexUrl = "",
+  full = false,
   expectedVersion,
   attempts = DEFAULT_ATTEMPTS,
   delayMs = DEFAULT_DELAY_MS,
@@ -136,7 +212,7 @@ export async function checkLive({
   let last = null;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      last = await observeLive({ url, expectedVersion, fetchImpl, now });
+      last = await observeLive({ url, apexUrl, full, expectedVersion, fetchImpl, now });
     } catch (error) {
       last = { observed_version: null, homepage_status: null, failures: [`request failed: ${error.message}`] };
     }
@@ -152,7 +228,15 @@ export async function runCheckLiveCli(args = process.argv.slice(2), logger = con
   const options = parseCheckLiveArguments(args);
   const expectedVersion = options.expectVersion || (await readFile(join(overrides.root || repositoryRoot, "VERSION"), "utf8")).trim();
   if (!VERSION_PATTERN.test(expectedVersion)) throw new Error("the local VERSION file does not hold a release version");
-  const result = await checkLive({ url: options.url, expectedVersion, attempts: options.attempts, delayMs: options.delayMs, ...overrides });
+  const result = await checkLive({
+    url: options.url,
+    apexUrl: options.apexUrl,
+    full: options.full,
+    expectedVersion,
+    attempts: options.attempts,
+    delayMs: options.delayMs,
+    ...overrides
+  });
   if (options.json) logger.log(JSON.stringify(result, null, 2));
   else if (result.verified) logger.log(`Live: ${options.url} serves VERSION ${expectedVersion} (attempt ${result.attempts_used}).`);
   else logger.log(`Not verified: ${options.url} after ${result.attempts_used} attempt(s): ${result.failures.join("; ")}`);

@@ -68,7 +68,8 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
-      # VERSION and homepage availability are a smoke check, not full artifact parity.
+      # Post-deployment live verification covers VERSION, homepage HTML, canonical & og:url
+      # metadata, custom 404 page, /simulator.html, /.well-known/security.txt, and apex redirect.
       # check:live uses only Node built-ins, so this job needs no npm install.
-      - name: Check the published version and homepage
-        run: npm run check:live -- --url https://www.bounder.io --attempts 10
+      - name: Check the published site, metadata, security.txt, 404, and apex redirect
+        run: npm run check:live -- --url https://www.bounder.io --apex-url https://bounder.io --full --attempts 10
