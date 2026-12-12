@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -22,13 +22,14 @@ async function servedTree(t, version) {
 }
 
 test("live check arguments are exact and refuse ambiguous targets", () => {
-  assert.deepEqual(parseCheckLiveArguments(["--url", "https://www.bounder.io", "--attempts", "3", "--delay-ms", "0", "--expect-version", "1.2.4", "--json"]), {
-    url: "https://www.bounder.io", expectVersion: "1.2.4", attempts: 3, delayMs: 0, json: true
+  assert.deepEqual(parseCheckLiveArguments(["--url", "https://www.bounder.io", "--apex-url", "https://bounder.io", "--full", "--attempts", "3", "--delay-ms", "0", "--expect-version", "1.2.4", "--json"]), {
+    url: "https://www.bounder.io", apexUrl: "https://bounder.io", expectVersion: "1.2.4", attempts: 3, delayMs: 0, json: true, full: true
   });
   assert.throws(() => parseCheckLiveArguments([]), /missing --url/);
   assert.throws(() => parseCheckLiveArguments(["--bad"]), /unknown/);
   assert.throws(() => parseCheckLiveArguments(["--url"]), /requires a value/);
   assert.throws(() => parseCheckLiveArguments(["--url", "not a url"]), /not a URL/);
+  assert.throws(() => parseCheckLiveArguments(["--url", "https://www.bounder.io", "--apex-url", "ftp://bounder.io"]), /--apex-url must be a plain http/);
   assert.throws(() => parseCheckLiveArguments(["--url", "ftp://example.test"]), /plain http/);
   assert.throws(() => parseCheckLiveArguments(["--url", "https://user:secret@example.test"]), /without credentials/);
   assert.throws(() => parseCheckLiveArguments(["--url", "https://example.test/?q=1"]), /query/);
@@ -94,4 +95,75 @@ test("live check CLI reads the local VERSION by default and never sets the exit 
   assert.equal(process.exitCode, undefined);
   await writeFile(join(root, "VERSION"), "unknown\n");
   await assert.rejects(() => runCheckLiveCli(["--url", url], logger, { root }), /does not hold a release version/);
+});
+
+test("full live check verifies canonical metadata, security.txt, simulator.html, custom 404, and apex redirect", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "bounder-live-full-"));
+  await mkdir(join(root, ".well-known"), { recursive: true });
+  await writeFile(join(root, "VERSION"), "1.2.13\n");
+  await writeFile(join(root, "simulator.html"), "<!doctype html><title>Simulator</title>\n");
+  await writeFile(join(root, "404.html"), "<!doctype html><title>Not found</title>\n");
+  await writeFile(join(root, ".well-known", "security.txt"), "Contact: https://github.com/NellInc/Bounder/security/advisories/new\nCanonical: https://www.bounder.io/.well-known/security.txt\n");
+  const server = await startStaticServer({ root, logger: { log() {}, error() {} } });
+  t.after(async () => {
+    await new Promise((resolveClose) => server.close(resolveClose));
+    await rm(root, { recursive: true, force: true });
+  });
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}/`;
+  await writeFile(join(root, "index.html"), `<!doctype html><head><link rel="canonical" href="${base}"><meta property="og:url" content="${base}"></head><title>Bounder</title>\n`);
+
+  const passed = await checkLive({ url: `http://127.0.0.1:${port}`, full: true, expectedVersion: "1.2.13", delayMs: 0 });
+  assert.equal(passed.verified, true);
+  assert.equal(passed.security_txt_status, 200);
+  assert.equal(passed.simulator_status, 200);
+  assert.equal(passed.not_found_status, 404);
+
+  const mockFull = (overrides = {}) => async (target) => {
+    const parsed = new URL(target);
+    if (parsed.origin === "https://bounder.io") {
+      const resp = new Response("ok", { status: overrides.apexStatus ?? 200, headers: { "content-type": "text/html" } });
+      Object.defineProperty(resp, "url", { value: overrides.apexFinalUrl ?? "https://www.bounder.io/" });
+      return resp;
+    }
+    if (parsed.pathname === "/VERSION") return new Response("1.2.13\n", { status: 200, headers: { "content-type": "text/plain" } });
+    if (parsed.pathname === "/.well-known/security.txt") {
+      return new Response(overrides.secBody ?? "Contact: https://example.test\nCanonical: https://www.bounder.io/.well-known/security.txt\n", {
+        status: overrides.secStatus ?? 200,
+        headers: { "content-type": overrides.secType ?? "text/plain; charset=utf-8" }
+      });
+    }
+    if (parsed.pathname === "/simulator.html") {
+      return new Response("<!doctype html>", { status: overrides.simStatus ?? 200, headers: { "content-type": overrides.simType ?? "text/html" } });
+    }
+    if (parsed.pathname.startsWith("/__bounder-live-check-404-")) {
+      return new Response("<!doctype html>404", { status: overrides.notFoundStatus ?? 404, headers: { "content-type": overrides.notFoundType ?? "text/html" } });
+    }
+    return new Response(overrides.homeBody ?? '<link rel="canonical" href="https://www.bounder.io/"><meta property="og:url" content="https://www.bounder.io/">', {
+      status: 200,
+      headers: { "content-type": "text/html" }
+    });
+  };
+
+  const okApex = await observeLive({ url: "https://www.bounder.io", apexUrl: "https://bounder.io", full: true, expectedVersion: "1.2.13", fetchImpl: mockFull() });
+  assert.deepEqual(okApex.failures, []);
+  assert.equal(okApex.apex_status, 200);
+  assert.equal(okApex.apex_final_origin, "https://www.bounder.io");
+
+  const badApex = await observeLive({ url: "https://www.bounder.io", apexUrl: "https://bounder.io", full: true, expectedVersion: "1.2.13", fetchImpl: mockFull({ apexFinalUrl: "https://bounder.io/" }) });
+  assert.match(badApex.failures[0], /resolved to https:\/\/bounder\.io, expected https:\/\/www\.bounder\.io/);
+
+  const badMeta = await observeLive({
+    url: "https://www.bounder.io",
+    apexUrl: "https://bounder.io",
+    full: true,
+    expectedVersion: "1.2.13",
+    fetchImpl: mockFull({ homeBody: "<title>No meta</title>", secBody: "Incomplete", simStatus: 404, notFoundStatus: 200, apexStatus: 502 })
+  });
+  assert.ok(badMeta.failures.some((m) => /canonical/.test(m)));
+  assert.ok(badMeta.failures.some((m) => /og:url/.test(m)));
+  assert.ok(badMeta.failures.some((m) => /Contact or Canonical/.test(m)));
+  assert.ok(badMeta.failures.some((m) => /simulator\.html returned HTTP 404/.test(m)));
+  assert.ok(badMeta.failures.some((m) => /custom 404 probe returned HTTP 200/.test(m)));
+  assert.ok(badMeta.failures.some((m) => /apex .* returned HTTP 502/.test(m)));
 });
