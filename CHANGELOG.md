@@ -1,13 +1,13 @@
 # Changelog
 
-## 1.2.13 · 2026-12-08 (source candidate, unsealed)
+## 1.2.13 · 2026-12-12 (source candidate, unsealed)
 
-Applied the LLM UI Smells audit across published pages and stylesheets and added automated UI-smells and MP4 faststart guards to the static sitebuilder (`scripts/build-site.mjs`).
+Applied the LLM UI Smells audit across published pages and stylesheets, added automated UI-smells and MP4 faststart guards to the static sitebuilder (`scripts/build-site.mjs`), added the mirrored ground/legged robot (Unitree Go2 and G1) profile preview alongside the manipulator preview, and extended the browser contract verifier to verify signed ground and manipulator preview vectors locally.
 
 ### Changed
 
-- Removed decorative uppercase eyebrows, glow/blur chrome, and performative marketing phrasing from `index.html`, `simulator.html`, `contact.html`, `privacy.html`, `terms.html`, `styles.css`, and `simulator.css` while preserving the sealed v1.2.12 `bounder-explainer-v2.mp4` film and poster.
-- Added automated UI-smells and MP4 faststart/non-empty validation to `scripts/build-site.mjs` with unit coverage in `tests/publication.test.js`.
+- Removed decorative uppercase eyebrows, glow/blur chrome, and performative marketing phrasing across published pages and stylesheets while preserving the sealed v1.2.12 `bounder-explainer-v2.mp4` film and poster, added automated UI-smells and MP4 faststart guards to `scripts/build-site.mjs`, and added the NB3 town atlas asset and loader (`assets/nb3-town-atlas.json`, `assets/nb3-town-atlas.webp`, `simulator/nb3-atlas-loader.js`).
+- Mirrored the draft `creedspace-bounder-ground-profile/v1` schema, Unitree Go2 example, and signed Go2/G1 golden vectors from `NellInc/Bounder-from-org` (`master`), pinned their SHA-256 digests in `tests/receipt-bundle.test.js`, labelled them as `recorded_observation` previews in `scripts/generate-release-manifest-v2.mjs`, documented them in `guides/INTEGRATION.md`, and extended `runtime/policy/contracts.js` and `ui/policy-panel.js` to verify ground and manipulator preview envelopes locally.
 - Recorded the immutable `1.2.12` manifest digest in `scripts/generate-release-manifest-v2.mjs`.
 
 ## 1.2.12 · 2026-12-08

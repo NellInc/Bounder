@@ -178,15 +178,30 @@ function streamFile(response, method, path, size, rangeHeader, openStream) {
   }
   return new Promise((resolvePromise, rejectPromise) => {
     const stream = openStream(path, partial ? { start, end } : undefined);
-    stream.once("error", (error) => rejectPromise(error));
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      if (!stream.destroyed) stream.destroy();
+      resolvePromise();
+    };
+    response.once("close", done);
+    response.once("finish", done);
+    stream.once("error", (error) => {
+      if (!stream.destroyed) stream.destroy();
+      if (!settled) {
+        settled = true;
+        response.off("close", done);
+        response.off("finish", done);
+        rejectPromise(error);
+      }
+    });
     stream.once("open", () => {
+      if (settled || response.destroyed || response.writableEnded) {
+        done();
+        return;
+      }
       response.writeHead(partial ? 206 : 200, headers);
-      const done = () => {
-        if (!stream.destroyed) stream.destroy();
-        resolvePromise();
-      };
-      response.once("close", done);
-      response.once("finish", done);
       stream.pipe(response);
     });
   });

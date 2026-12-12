@@ -127,7 +127,7 @@
         ".github/workflows/receipt-drift.yml",
         "runtime/json/**",
         "ui/policy-panel.js",
-        "schemas/creedspace-bounder-manipulator-profile-v1.schema.json"
+        "schemas/creedspace-bounder-*-profile-v1.schema.json"
       ],
       "commands": [
         "unit_coverage",
@@ -153,7 +153,9 @@
         "simulator-bootstrap.js",
         "ui/**",
         "tests/ui-presentation.test.js",
-        "tests/simulator-presentation.test.js"
+        "tests/simulator-presentation.test.js",
+        "scripts/nb3_town_atlas.py",
+        "scripts/test_nb3_town_atlas.py"
       ],
       "commands": [
         "unit_coverage",

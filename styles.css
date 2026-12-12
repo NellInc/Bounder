@@ -6,7 +6,7 @@
   --paper-card: rgba(255, 255, 255, 0.56);
   --surface-dark-2: #181b17;
   --surface-dark-3: #20241e;
-  --signal: #c9ff57;
+  --signal: #a8cb67;
   --safety: #b83d26;
   --line: rgba(17, 19, 15, 0.2);
   --line-strong: rgba(17, 19, 15, 0.34);
@@ -389,8 +389,8 @@ a[target="_blank"]::after {
 .hero-grid {
   z-index: -1;
   background-image:
-    linear-gradient(rgba(201, 255, 87, 0.14) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(201, 255, 87, 0.14) 1px, transparent 1px);
+    linear-gradient(rgba(168, 203, 103, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(168, 203, 103, 0.14) 1px, transparent 1px);
   background-size: 72px 72px;
   mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.18) 45%, transparent 72%);
   -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.18) 45%, transparent 72%);
@@ -576,7 +576,7 @@ a[target="_blank"]::after {
   .button-primary:hover {
     background: var(--paper-bright);
     border-color: var(--paper-bright);
-    box-shadow: 0 10px 28px -10px rgba(201, 255, 87, 0.45);
+    box-shadow: 0 10px 28px -10px rgba(168, 203, 103, 0.45);
   }
 
   .button:hover > span[aria-hidden="true"],
@@ -831,8 +831,8 @@ a[target="_blank"]::after {
 .cta::before,
 .error-page::before {
   background-image:
-    linear-gradient(rgba(201, 255, 87, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(201, 255, 87, 0.07) 1px, transparent 1px);
+    linear-gradient(rgba(168, 203, 103, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(168, 203, 103, 0.07) 1px, transparent 1px);
   mask-image: radial-gradient(ellipse 72% 70% at 80% 35%, rgba(0, 0, 0, 0.88), transparent 76%);
   -webkit-mask-image: radial-gradient(ellipse 72% 70% at 80% 35%, rgba(0, 0, 0, 0.88), transparent 76%);
 }
@@ -862,7 +862,7 @@ a[target="_blank"]::after {
 .authority-wedge::before {
   position: absolute;
   inset: 0 26% 0 0;
-  background: linear-gradient(90deg, var(--signal) 0%, rgba(201, 255, 87, 0.3) 100%);
+  background: linear-gradient(90deg, var(--signal) 0%, rgba(168, 203, 103, 0.3) 100%);
   clip-path: polygon(0 0, 100% 50%, 0 100%);
   content: "";
 }
@@ -916,7 +916,7 @@ a[target="_blank"]::after {
 
 @media (hover: hover) {
   .architecture-flow li:hover {
-    background: rgba(201, 255, 87, 0.045);
+    background: rgba(168, 203, 103, 0.045);
   }
 
   .architecture-flow li:hover .step-index {

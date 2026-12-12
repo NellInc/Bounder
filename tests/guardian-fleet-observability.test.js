@@ -638,10 +638,12 @@ test("signed telemetry parses payload bytes with the signed-policy parser", asyn
   const canonicalEnvelope = await signPayload(canonical);
   assert.equal((await verifyTelemetryEnvelope({ envelope: canonicalEnvelope, publicKeys, keyBindings, nowMs: TEST_NOW_MS, cryptoImpl: webcrypto })).payload.sequence, 1);
 
-  // Both payloads are accepted by the weaker duplicate-only parser: the first rounds to a safe
+  // Both payloads are accepted by standard JSON.parse: the first rounds to a safe
   // integer the signed bytes never stated, the second carries a lone surrogate that `\S` matches.
+  // Both parseUniqueJson and verifyTelemetryEnvelope must reject them.
   const lossySequence = canonical.replace('"sequence":1,', '"sequence":9007199254740990.6,');
-  assert.deepEqual(parseUniqueJson(lossySequence).sequence, 9007199254740991);
+  assert.deepEqual(JSON.parse(lossySequence).sequence, 9007199254740991);
+  assert.throws(() => parseUniqueJson(lossySequence), SyntaxError);
   const lossyEnvelope = await signPayload(lossySequence);
   await assert.rejects(
     () => verifyTelemetryEnvelope({ envelope: lossyEnvelope, publicKeys, keyBindings, nowMs: TEST_NOW_MS, cryptoImpl: webcrypto }),
@@ -649,7 +651,8 @@ test("signed telemetry parses payload bytes with the signed-policy parser", asyn
   );
 
   const loneSurrogate = canonical.replace('"guardian_id":"bounder-000"', '"guardian_id":"bounder-\\ud800"');
-  assert.equal(parseUniqueJson(loneSurrogate).guardian_id, "bounder-\ud800");
+  assert.equal(JSON.parse(loneSurrogate).guardian_id, "bounder-\ud800");
+  assert.throws(() => parseUniqueJson(loneSurrogate), SyntaxError);
   const loneSurrogateEnvelope = await signPayload(loneSurrogate);
   await assert.rejects(
     () => verifyTelemetryEnvelope({ envelope: loneSurrogateEnvelope, publicKeys, keyBindings, nowMs: TEST_NOW_MS, cryptoImpl: webcrypto }),

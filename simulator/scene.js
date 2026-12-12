@@ -24,8 +24,10 @@ const createInstanceBatches = (scene) => {
     batch.colours.push(colour ? new THREE.Color(colour) : null);
   };
   const flush = () => {
-    for (const batch of batches.values()) {
+    for (const [key, batch] of batches.entries()) {
       const mesh = new THREE.InstancedMesh(batch.geometry, batch.material, batch.matrices.length);
+      mesh.name = key;
+      if (key.startsWith("window-")) mesh.userData.nb3HideWhenAtlas = true;
       batch.matrices.forEach((transform, index) => {
         mesh.setMatrixAt(index, matrix.copy(transform));
         if (batch.colours[index]) mesh.setColorAt(index, batch.colours[index]);
@@ -425,6 +427,7 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
       new THREE.BoxGeometry(spec.width, spec.height, spec.depth),
       new THREE.MeshStandardMaterial({ color: spec.colour, map: textures.plaster, roughness: 0.86 })
     );
+    body.userData.nb3Part = "facade";
     body.position.y = spec.height / 2 + 0.12;
     body.castShadow = true;
     body.receiveShadow = true;
@@ -438,6 +441,7 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
       makeGableRoofGeometry(spec.width, spec.depth),
       new THREE.MeshStandardMaterial({ color: spec.roof, map: textures.roof, roughness: 0.78, side: THREE.DoubleSide })
     );
+    roof.userData.nb3Part = "roof";
     roof.position.y = spec.height + 0.12;
     roof.castShadow = true;
     roof.receiveShadow = true;
@@ -931,8 +935,10 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
   const bladeMaterial = new THREE.MeshStandardMaterial({ color: new THREE.Color("#1f2421"), roughness: 0.42 });
   const rotorDiscMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color("#262b28"), transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
   const droneBody = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.22, 0.46), droneBodyMaterial);
+  droneBody.userData.nb3Part = "drone_body";
   droneBody.castShadow = true;
   const droneDeck = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.36), droneDeckMaterial);
+  droneDeck.userData.nb3Part = "drone_deck";
   droneDeck.position.set(-0.02, 0.125, 0);
   // Status beacon on the nose mirrors the Bounder interlock state (signal lime or safety rust).
   const droneBeaconMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(colours.signal) });
@@ -1137,6 +1143,7 @@ export const createTownScene = ({ scene, colours, stage, shadows = true }) => {
     bounderEnvelope,
     envelopeReticleMaterial,
     fleetDrones,
+    townBuildings,
     leadRotors,
     fleetRotors,
     rotors,

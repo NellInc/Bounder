@@ -46,11 +46,11 @@ const compare = (left, right) => left.localeCompare(right, "en");
 // order build-site.mjs already uses), which every language can reproduce exactly.
 export const compareInventoryPaths = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
 export const MIRRORED_CONTRACT_PATHS = Object.freeze([
-  "data/creedspace-bounder-manipulator-golden-v1.json",
-  "data/creedspace-bounder-manipulator-profile-v1.example.json",
-  "schemas/creedspace-bounder-manipulator-profile-v1.schema.json"
+  "data/creedspace-bounder-ground-g1-golden-v1.json", "data/creedspace-bounder-ground-golden-v1.json",
+  "data/creedspace-bounder-ground-profile-v1.example.json", "data/creedspace-bounder-manipulator-golden-v1.json",
+  "data/creedspace-bounder-manipulator-profile-v1.example.json", "schemas/creedspace-bounder-ground-profile-v1.schema.json", "schemas/creedspace-bounder-manipulator-profile-v1.schema.json"
 ]);
-const MIRRORED_CONTRACT_LIMITATION = "Mirrored Creed Space manipulator contract preview. It is not in the decision producer's evidence statement, so no producer derivation covers these bytes.";
+const MIRRORED_CONTRACT_LIMITATION = "Mirrored Creed Space contract preview. It is not in the decision producer's evidence statement, so no producer derivation covers these bytes.";
 
 async function git(root, args, { encoding = "utf8", maxBuffer = 64 * 1024 * 1024 } = {}) {
   const { stdout } = await execFileAsync("/usr/bin/git", ["--no-optional-locks", "-C", root, ...args], {

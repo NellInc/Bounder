@@ -67,8 +67,8 @@ moved under `https://www.bounder.io/schemas/` here ahead of the producer's
 copy, so this one schema is not yet byte-identical to its source. The golden
 vector's signed payload declares `creedspace-bounder-manipulator-policy/v1`,
 for which no schema is published yet, and its `policy_id` is not yet derived
-from the policy body. The simulator's contract panel accepts only
-`creedspace-bounder-golden/v1` vectors, so it rejects this one. Treat the family
+from the policy body. The simulator's contract panel verifies signed `creedspace-bounder-manipulator-golden/v1`
+vectors locally under the simulation key without a matching Go round-trip receipt. Treat the family
 as a draft for review, not as a contract to build against.
 
 ## Browser verification laboratory
@@ -200,3 +200,28 @@ The producer-derivation gate regenerates public fixtures, checks every shared
 schema byte, verifies the clean producer revision, and emits a machine-readable
 receipt. Recorded Fleet laboratory and staging-pilot files remain observations;
 they are never relabelled as deterministic producer outputs.
+
+## Ground and legged robot profile preview
+
+A third contract family is mirrored here as a draft preview for ground and legged
+robots (Unitree Go2, Unitree G1, DimOS, and generic mobile bases). It defines
+locomotion actions, speed and IMU tilt bounds, indoor localisation and telemetry
+freshness cutoffs, human clearance, prohibited Unitree sport API commands, and
+platform-specific safe-hold modes (`go2_stop_damp`, `g1_firmware_damp`, or
+`zero_velocity`).
+
+| File | Purpose |
+|---|---|
+| [`creedspace-bounder-ground-profile-v1.schema.json`](../schemas/creedspace-bounder-ground-profile-v1.schema.json) | Ground and legged robot profile constraints |
+| [`creedspace-bounder-ground-profile-v1.example.json`](../data/creedspace-bounder-ground-profile-v1.example.json) | Example Unitree Go2 profile |
+| [`creedspace-bounder-ground-golden-v1.json`](../data/creedspace-bounder-ground-golden-v1.json) | Signed Unitree Go2 golden vector under the simulation Fleet key |
+| [`creedspace-bounder-ground-g1-golden-v1.json`](../data/creedspace-bounder-ground-g1-golden-v1.json) | Signed Unitree G1 humanoid golden vector under the simulation Fleet key |
+
+Like the manipulator preview, these files are copied from the private producer
+(`NellInc/Bounder-from-org`, `master`) and are
+not yet part of its evidence statement, so no producer-derivation run covers their
+bytes. New release manifests record them as recorded observations with that
+limitation, and the test suite pins their SHA-256 digests. The simulator's contract
+panel verifies signed `creedspace-bounder-ground-golden/v1` vectors locally under
+the simulation key without a matching Go round-trip receipt. Treat this family as a draft for review, not as a contract to build
+against.

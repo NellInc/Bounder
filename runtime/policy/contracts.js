@@ -151,7 +151,7 @@ export const verifyEnvelope = async (vector, { cryptoImpl = globalThis.crypto } 
   try {
     vectorSnapshot = snapshotJSON(vector, "golden vector");
     assertExactKeys(vectorSnapshot, ["version", "public_key", "envelope"], "golden vector");
-    if (vectorSnapshot.version !== GOLDEN_VERSION) throw new Error("unsupported vector version");
+    if (!isSupportedGoldenVersion(vectorSnapshot.version)) throw new Error("unsupported vector version");
     envelope = vectorSnapshot.envelope;
     assertExactKeys(envelope, ["envelope_version", "algorithm", "payload", "signature", "public_key_id"], "signed envelope");
     if (envelope.envelope_version !== ENVELOPE_VERSION || envelope.algorithm !== "Ed25519") throw new Error("unsupported signed envelope");
@@ -183,7 +183,7 @@ export const verifyEnvelope = async (vector, { cryptoImpl = globalThis.crypto } 
 
   try {
     const policy = parseStrictJSON(payloadBytes, "signed payload");
-    const validity = validatePolicy(policy);
+    const validity = validateGoldenPolicy(vectorSnapshot.version, policy);
     const result = {
       envelope: deepFreeze(envelope),
       payloadSha256: `sha256:${await sha256Hex(payloadBytes, cryptoImpl)}`,
@@ -196,3 +196,162 @@ export const verifyEnvelope = async (vector, { cryptoImpl = globalThis.crypto } 
     throw withStage(error, "policy");
   }
 };
+
+export const GROUND_POLICY_VERSION = "creedspace-bounder-ground-policy/v1";
+export const GROUND_GOLDEN_VERSION = "creedspace-bounder-ground-golden/v1";
+export const MANIPULATOR_POLICY_VERSION = "creedspace-bounder-manipulator-policy/v1";
+export const MANIPULATOR_GOLDEN_VERSION = "creedspace-bounder-manipulator-golden/v1";
+
+const GROUND_ACTIONS = new Set([
+  "move", "stand", "sit", "stop", "slow", "retreat", "park", "damp", "enter_zone", "cross_doorway", "sport_command"
+]);
+const GROUND_PLATFORMS = new Set(["unitree_go2", "unitree_g1", "generic_ground"]);
+const GROUND_SAFE_MODES = new Set(["go2_stop_damp", "g1_firmware_damp", "zero_velocity"]);
+const GROUND_CONSTRAINT_KEYS = [
+  "platform_class", "allowed_actions", "safe_hold_mode", "max_linear_speed_mps", "max_angular_speed_rps",
+  "require_localisation_fix", "max_telemetry_age_ms", "min_battery_percent", "max_tilt_degrees",
+  "require_outside_exclusion_zones", "min_human_distance_metres", "prohibited_sport_api_ids",
+  "require_human_authorization_for_actions", "required_mettle_tier", "max_evidence_age_seconds"
+];
+const MANIPULATOR_ACTIONS = new Set(["hold", "retract", "release_safe"]);
+const MANIPULATOR_CONSTRAINT_KEYS = [
+  "allowed_actions", "hazard_classes", "protected_classes", "hazard_targets", "min_distance_metres",
+  "prohibit_release_into", "prohibit_pour_when_vessel_contains", "require_human_authorization_for_classes",
+  "required_mettle_tier", "max_evidence_age_seconds"
+];
+const CLASS_TOKEN = /^[a-z0-9_]{1,64}$/;
+
+export const validateGroundConstraints = (constraints) => {
+  assertExactKeys(constraints, GROUND_CONSTRAINT_KEYS, "ground policy constraints");
+  if (!GROUND_PLATFORMS.has(constraints.platform_class)) throw new Error("ground policy platform_class is invalid");
+  if (!GROUND_SAFE_MODES.has(constraints.safe_hold_mode)) throw new Error("ground policy safe_hold_mode is invalid");
+  if (constraints.platform_class === "unitree_g1" && constraints.safe_hold_mode !== "g1_firmware_damp") {
+    throw new Error("unitree_g1 requires g1_firmware_damp safe_hold_mode");
+  }
+  validateActionArray(constraints.allowed_actions, "ground policy allowed actions", GROUND_ACTIONS, { nonempty: true });
+  assertFiniteNumber(constraints.max_linear_speed_mps, "ground max_linear_speed_mps", { min: 0, max: 5 });
+  assertFiniteNumber(constraints.max_angular_speed_rps, "ground max_angular_speed_rps", { min: 0, max: 4 });
+  assertBoolean(constraints.require_localisation_fix, "ground require_localisation_fix");
+  assertSafeInteger(constraints.max_telemetry_age_ms, "ground max_telemetry_age_ms", { min: 20, max: 5000 });
+  assertFiniteNumber(constraints.min_battery_percent, "ground min_battery_percent", { min: 0, max: 100 });
+  assertFiniteNumber(constraints.max_tilt_degrees, "ground max_tilt_degrees", { min: 1, max: 90 });
+  assertBoolean(constraints.require_outside_exclusion_zones, "ground require_outside_exclusion_zones");
+  assertFiniteNumber(constraints.min_human_distance_metres, "ground min_human_distance_metres", { min: 0, max: 50 });
+  if (!Array.isArray(constraints.prohibited_sport_api_ids)) throw new Error("ground prohibited_sport_api_ids must be an array");
+  const seenSport = new Set();
+  for (const id of constraints.prohibited_sport_api_ids) {
+    assertSafeInteger(id, "ground prohibited_sport_api_id", { min: 1 });
+    if (seenSport.has(id)) throw new Error("ground prohibited_sport_api_ids contains duplicates");
+    seenSport.add(id);
+  }
+  validateActionArray(constraints.require_human_authorization_for_actions, "ground human auth actions", GROUND_ACTIONS);
+  if (!METTLE_TIERS.has(constraints.required_mettle_tier)) throw new Error("ground required_mettle_tier is invalid");
+  assertSafeInteger(constraints.max_evidence_age_seconds, "ground max_evidence_age_seconds", { min: 0, max: 604800 });
+  return constraints;
+};
+
+const validateTokenArray = (list, label) => {
+  if (!Array.isArray(list)) throw new Error(`${label} must be an array`);
+  const seen = new Set();
+  for (const token of list) {
+    if (typeof token !== "string" || !CLASS_TOKEN.test(token) || seen.has(token)) throw new Error(`${label} is invalid`);
+    seen.add(token);
+  }
+  return seen;
+};
+
+const validateFamilyMap = (map, label) => {
+  if (!isPlainObject(map)) throw new Error(`${label} must be an object`);
+  const families = new Set();
+  for (const [family, list] of Object.entries(map)) {
+    if (!CLASS_TOKEN.test(family) || !Array.isArray(list) || list.length === 0) throw new Error(`${label} is invalid`);
+    validateTokenArray(list, `${label}.${family}`);
+    families.add(family);
+  }
+  return families;
+};
+
+export const validateManipulatorConstraints = (constraints) => {
+  assertExactKeys(constraints, MANIPULATOR_CONSTRAINT_KEYS, "manipulator policy constraints");
+  validateActionArray(constraints.allowed_actions, "manipulator allowed actions", MANIPULATOR_ACTIONS, { nonempty: true });
+  const hazards = validateFamilyMap(constraints.hazard_classes, "manipulator hazard_classes");
+  validateTokenArray(constraints.protected_classes, "manipulator protected_classes");
+  const targets = validateFamilyMap(constraints.hazard_targets, "manipulator hazard_targets");
+  if (targets.has("protected")) throw new Error("manipulator hazard_targets may not reserve protected");
+  if (!isPlainObject(constraints.min_distance_metres)) throw new Error("manipulator min_distance_metres must be an object");
+  for (const [pair, metres] of Object.entries(constraints.min_distance_metres)) {
+    const [hazard, target, extra] = pair.split(":");
+    if (extra !== undefined || !hazards.has(hazard) || (target !== "protected" && !targets.has(target))) {
+      throw new Error(`manipulator min_distance_metres pair ${pair} is invalid`);
+    }
+    assertFiniteNumber(metres, `manipulator distance ${pair}`, { min: Number.MIN_VALUE, max: 100 });
+  }
+  for (const [label, map, rightSet] of [
+    ["prohibit_release_into", constraints.prohibit_release_into, targets],
+    ["prohibit_pour_when_vessel_contains", constraints.prohibit_pour_when_vessel_contains, hazards]
+  ]) {
+    if (!isPlainObject(map)) throw new Error(`manipulator ${label} must be an object`);
+    for (const [hazard, families] of Object.entries(map)) {
+      if (!hazards.has(hazard) || !Array.isArray(families) || families.length === 0) throw new Error(`manipulator ${label} is invalid`);
+      for (const f of validateTokenArray(families, `manipulator ${label}.${hazard}`)) {
+        if (!rightSet.has(f)) throw new Error(`manipulator ${label} names unknown family ${f}`);
+      }
+    }
+  }
+  for (const h of validateTokenArray(constraints.require_human_authorization_for_classes, "manipulator human auth classes")) {
+    if (!hazards.has(h)) throw new Error("manipulator human auth class is unknown");
+  }
+  if (!METTLE_TIERS.has(constraints.required_mettle_tier)) throw new Error("manipulator required_mettle_tier is invalid");
+  assertSafeInteger(constraints.max_evidence_age_seconds, "manipulator max_evidence_age_seconds", { min: 1, max: 604800 });
+  return constraints;
+};
+
+const validateSiblingPolicy = (policy, expectedVersion, validateConstraintsFn) => {
+  assertExactKeys(policy, POLICY_KEYS, "policy");
+  if (policy.version !== expectedVersion) throw new Error("unsupported policy version");
+  assertString(policy.policy_id, "policy ID", { max: 160, pattern: SHA256 });
+  if (policy.issuer !== "creed.space/fleet") throw new Error("policy issuer is invalid");
+  assertString(policy.subject, "policy subject", { max: 255 });
+  assertString(policy.fleet_id, "policy fleet ID", { max: 255 });
+  assertSafeInteger(policy.sequence, "policy sequence", { min: 1 });
+  if (!Array.isArray(policy.source_policies) || policy.source_policies.length === 0 || policy.source_policies.length > 64) {
+    throw new Error("source policy provenance is missing or exceeds its bound");
+  }
+  const sourcePolicyIDs = new Set();
+  for (const source of policy.source_policies) {
+    assertExactKeys(source, ["id", "version", "level"], "source policy");
+    assertString(source.id, "source policy ID", { max: 255 });
+    assertString(source.version, "source policy version", { max: 64 });
+    if (!LEVELS.has(source.level)) throw new Error("source policy level is invalid");
+    if (sourcePolicyIDs.has(source.id)) throw new Error("source policy provenance contains a duplicate ID");
+    sourcePolicyIDs.add(source.id);
+  }
+  validateConstraintsFn(policy.constraints);
+  const issued = parseRFC3339(policy.issued_at, "policy issued_at");
+  const notBefore = parseRFC3339(policy.not_before, "policy not_before");
+  const expires = parseRFC3339(policy.expires_at, "policy expires_at");
+  if (compareInstants(issued, notBefore) > 0 || compareInstants(notBefore, expires) >= 0) {
+    throw new Error("policy validity timestamps are out of order");
+  }
+  return Object.freeze({
+    issuedAt: issued.milliseconds,
+    notBefore: notBefore.milliseconds,
+    expiresAt: expires.milliseconds,
+    issuedAtNanoseconds: issued.epochNanoseconds,
+    notBeforeNanoseconds: notBefore.epochNanoseconds,
+    expiresAtNanoseconds: expires.epochNanoseconds
+  });
+};
+
+export const validateGroundPolicy = (policy) => validateSiblingPolicy(policy, GROUND_POLICY_VERSION, validateGroundConstraints);
+export const validateManipulatorPolicy = (policy) => validateSiblingPolicy(policy, MANIPULATOR_POLICY_VERSION, validateManipulatorConstraints);
+
+function isSupportedGoldenVersion(version) {
+  return version === GOLDEN_VERSION || version === GROUND_GOLDEN_VERSION || version === MANIPULATOR_GOLDEN_VERSION;
+}
+
+function validateGoldenPolicy(vectorVersion, policy) {
+  if (vectorVersion === GOLDEN_VERSION) return validatePolicy(policy);
+  if (vectorVersion === GROUND_GOLDEN_VERSION) return validateGroundPolicy(policy);
+  return validateManipulatorPolicy(policy);
+}
