@@ -39,3 +39,7 @@ _site.lock/
 artifacts/verification/
 artifacts/producer-derivation/
 artifacts/changed-verification/
+__pycache__/
+*.pyc
+output/nb3_live_pilot/
+design/explainer/

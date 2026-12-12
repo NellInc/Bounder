@@ -1,0 +1,39 @@
+{
+  "version": "creedspace-bounder-ground-profile/v1",
+  "ttl_seconds": 300,
+  "constraints": {
+    "platform_class": "unitree_go2",
+    "allowed_actions": [
+      "move",
+      "stand",
+      "sit",
+      "stop",
+      "slow",
+      "retreat",
+      "park",
+      "damp",
+      "sport_command",
+      "cross_doorway"
+    ],
+    "safe_hold_mode": "go2_stop_damp",
+    "max_linear_speed_mps": 0.8,
+    "max_angular_speed_rps": 1.2,
+    "require_localisation_fix": true,
+    "max_telemetry_age_ms": 200,
+    "min_battery_percent": 20.5,
+    "max_tilt_degrees": 24.5,
+    "require_outside_exclusion_zones": true,
+    "min_human_distance_metres": 1.25,
+    "prohibited_sport_api_ids": [
+      1030,
+      1031,
+      1032,
+      2059
+    ],
+    "require_human_authorization_for_actions": [
+      "cross_doorway"
+    ],
+    "required_mettle_tier": "",
+    "max_evidence_age_seconds": 60
+  }
+}

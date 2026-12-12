@@ -1,7 +1,7 @@
 import { MAX_VECTOR_BYTES } from "../runtime/policy/primitives.js";
 import { TRUSTED_FLEET_KEY, decodeBase64 } from "../runtime/crypto/encoding.js";
 import { parseStrictJSON } from "../runtime/json/policy-json.js";
-import { verifyEnvelope } from "../runtime/policy/contracts.js";
+import { GROUND_POLICY_VERSION, MANIPULATOR_POLICY_VERSION, verifyEnvelope } from "../runtime/policy/contracts.js";
 import { validateRoundTripEvidence } from "../runtime/policy/roundtrip.js";
 import { fetchBoundedJSON } from "../runtime/transport/bounded-json.js";
 import { classifyAuthority, createLatestRequestGate } from "../runtime/policy/presentation-state.js";
@@ -164,6 +164,10 @@ export const bootstrapPolicyRoundTrip = (
       return;
     }
     renderVerifiedContract(request, verified);
+    if (verified.policy.version === GROUND_POLICY_VERSION || verified.policy.version === MANIPULATOR_POLICY_VERSION) {
+      renderVerified(request, verified, undefined);
+      return;
+    }
     let fetched;
     try {
       fetched = await fetchJSON("./data/creedspace-bounder-roundtrip-v1.json", {

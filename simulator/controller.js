@@ -349,7 +349,7 @@ const {
   droneBeaconMaterial,
   bounderEnvelope,
   envelopeReticleMaterial,
-  fleetDrones,
+  fleetDrones, townBuildings,
   leadRotors,
   fleetRotors,
   showRoute
@@ -1927,3 +1927,20 @@ root.querySelector('#fault-replay').addEventListener('toggle', (event) => {
 bootstrap().catch((error) => {
   console.error("Bounder simulator bootstrap could not fail closed", error);
 });
+
+import { isNb3AtlasRequested, loadNb3TownAtlas, shouldLoadNb3Atlas } from "./nb3-atlas-loader.js";
+
+if (shouldLoadNb3Atlas({ startingQualityReason }) && isNb3AtlasRequested({ document, location: window.location, stage })) {
+  loadNb3TownAtlas({
+    THREE,
+    scene,
+    townBuildings,
+    drone,
+    fleetDrones,
+    startingQualityReason,
+    onApplied: () => {
+      stage.dataset.nb3AtlasLoaded = "true";
+      scheduleAnimation();
+    }
+  }).catch(() => {});
+}

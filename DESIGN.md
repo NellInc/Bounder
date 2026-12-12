@@ -2,7 +2,7 @@
 name: Bounder
 description: Trust, at the point of action.
 colors:
-  lime-signal: "#c9ff57"
+  lime-signal: "#a8cb67"
   oxide-red: "#b83d26"
   held-crimson: "#9b3020"
   cleared-forest: "#356419"
@@ -158,7 +158,7 @@ As the visual system evolves from this baseline, it remains calm, architectural,
 The palette anchors dark olive-tinted neutrals and cool mineral paper against a single luminous lime signal and an oxide-red safety channel, supplemented by calibrated boundary hues inside the simulator laboratory.
 
 ### Primary
-- **Lime Signal** (`lime-signal`, `#c9ff57`): Primary call-to-action fill on dark surfaces, active interlock boundary lines, dark-surface `:focus-visible` outlines, text selection highlight on paper, and active console controls. Also pinned in `assets/bounder-mark.svg`.
+- **Lime Signal** (`lime-signal`, `#a8cb67`): Primary call-to-action fill on dark surfaces, active interlock boundary lines, dark-surface `:focus-visible` outlines, text selection highlight on paper, and active console controls. Also pinned in `assets/bounder-mark.svg`.
 
 ### Secondary
 - **Oxide Red** (`oxide-red`, `#b83d26`): Safety-critical highlights, protected-zone indicators, section kickers on safety bands, form validation errors, and the status-card top rule.
@@ -185,9 +185,9 @@ The palette anchors dark olive-tinted neutrals and cool mineral paper against a 
 - **Hairline Light** (`hairline-light`, `rgba(255, 255, 255, 0.2)`): Default 1px structural divider on deep charcoal olive surfaces.
 
 ### Named Rules
-**The Rare Signal Rule.** Lime Signal (`#c9ff57`) stays strictly rationed to primary triggers, active states, interlock lines, and dark-ground focus rings; never use it as a broad reading background or low-contrast text on mineral paper.
+**The Rare Signal Rule.** Lime Signal (`#a8cb67`) stays strictly rationed to primary triggers, active states, interlock lines, and dark-ground focus rings; never use it as a broad reading background or low-contrast text on mineral paper.
 
-**The Contrast-Aware Focus Rule.** Every surface declares `--focus-ring` explicitly (`#11130f` on light grounds, `#c9ff57` on dark grounds) so keyboard focus always achieves high contrast without specificity overrides.
+**The Contrast-Aware Focus Rule.** Every surface declares `--focus-ring` explicitly (`#11130f` on light grounds, `#a8cb67` on dark grounds) so keyboard focus always achieves high contrast without specificity overrides.
 
 **The Semantic Restraint Rule.** Held Crimson (`#9b3020`), Cleared Forest (`#356419`), and Oxide Red (`#b83d26`) appear only when reporting an actual evaluated outcome, protected boundary, or failure; idle, loading, and unavailable states stay neutral.
 
@@ -239,7 +239,7 @@ Bounder is **flat and hairline-ruled by default**. Spatial hierarchy comes from 
 - **Artifact Frame** (`box-shadow: 0 24px 60px -22px rgba(17, 19, 15, 0.32), 0 4px 16px -4px rgba(17, 19, 15, 0.14)`): Frames primary media artifacts (`.explainer-film` and `.simulator-stage`) as physical instruments on the page.
 - **Evidence Console** (`box-shadow: 0 22px 52px -28px rgba(17, 19, 15, 0.45)`): Grounds the dark `.evidence-tools` drawer stack below the light simulator workbench.
 - **Guided Tour Banner** (`box-shadow: 0 14px 32px -22px rgba(17, 19, 15, 0.28)`): Gently lifts the active lime-tinted `.operator-tour` bar above the workbench grid.
-- **Primary Button Hover** (`box-shadow: 0 10px 28px -10px rgba(201, 255, 87, 0.45)`): Subtle luminous lift on hover-capable pointers for `.button-primary`.
+- **Primary Button Hover** (`box-shadow: 0 10px 28px -10px rgba(168, 203, 103, 0.45)`): Subtle luminous lift on hover-capable pointers for `.button-primary`.
 - **Skip Link Focus** (`box-shadow: 0 12px 28px -8px rgba(17, 19, 15, 0.35)`): Ensures the fixed keyboard skip link floats cleanly above any hero or dark header on focus.
 
 ### Named Rules
@@ -259,7 +259,7 @@ Every structural element in Bounder is **strictly zero-radius (`0px`)**: buttons
 
 ### Buttons
 - **Shape:** Square zero-radius (`0px`), minimum height `50px` for page CTAs and `46px` for workbench controls (`44px` minimum for toolbar and coarse-pointer targets).
-- **Primary:** Lime Signal fill (`#c9ff57`) with Deep Charcoal Olive (`#11130f`) uppercase monospace label (`0.75rem`, weight `700`, `0.85rem 1.35rem` padding). On hover-capable pointers, shifts to Alabaster White (`#ffffff`) with subtle Lime Signal hover shadow and `3px` right-shift on trailing arrows; presses `1px` down on `:active`.
+- **Primary:** Lime Signal fill (`#a8cb67`) with Deep Charcoal Olive (`#11130f`) uppercase monospace label (`0.75rem`, weight `700`, `0.85rem 1.35rem` padding). On hover-capable pointers, shifts to Alabaster White (`#ffffff`) with subtle Lime Signal hover shadow and `3px` right-shift on trailing arrows; presses `1px` down on `:active`.
 - **Dark Action:** Deep Charcoal Olive (`#11130f`) fill with Alabaster White (`#ffffff`) label on light paper (`.button-dark`, `.sim-play` with Lime Signal label); flips to Lime Signal fill with Deep Charcoal Olive ink on hover.
 - **Secondary / Quiet:** `1px` outlined transparent fill (`rgba(255,255,255,0.56)` on dark, `#11130f` on light) with full solid inversion on hover; `.text-link` pairs an uppercase monospace label with a bottom underline rule.
 
@@ -297,14 +297,14 @@ Framed `16 / 9` (`4 / 3` below `760px`) interactive architectural maquette (`.si
 
 ### Do:
 - **Do** keep every structural surface, button, input, and disclosure at `0px` border-radius; reserve rounding exclusively for `2px` keycaps and `999px` telemetry status pills.
-- **Do** declare `--focus-ring` whenever a container switches between light and dark polarity (`#11130f` on light, `#c9ff57` on dark).
+- **Do** declare `--focus-ring` whenever a container switches between light and dark polarity (`#11130f` on light, `#a8cb67` on dark).
 - **Do** wrap all hover-fill rules in `@media (hover: hover)` so touch taps never leave controls stuck in a hover fill.
 - **Do** enforce `font-variant-numeric: tabular-nums` on every counter, timestamp, digest index, and metric readout.
 - **Do** preserve `forced-colors: active` `CanvasText` overrides on every masked wordmark, status dot, checkbox tick, and legend swatch.
 - **Do** restrict media queries to the nine verified breakpoint widths (`1050`, `1023`, `960`, `900`, `760`, `680`, `560`, `420`, `360px`) covered by `tests/browser/site.spec.js`.
 
 ### Don't:
-- **Don't** use Lime Signal (`#c9ff57`) as text on light paper or as a large page background; its contrast belongs exclusively against Deep Charcoal Olive (`#11130f`).
+- **Don't** use Lime Signal (`#a8cb67`) as text on light paper or as a large page background; its contrast belongs exclusively against Deep Charcoal Olive (`#11130f`).
 - **Don't** introduce inline `style=""` attributes, `<style>` blocks, or external CDN fonts/scripts; strict meta CSP and self-hosted asset discipline forbid them.
 - **Don't** add drop shadows to routine ledger cards, form rows, or interior text blocks; use 1px hairlines and tonal shifts instead.
 - **Don't** redefine `--caution` (`#efc178`) in multiple files or drift `--ink` / `--signal` away from `assets/bounder-mark.svg`.

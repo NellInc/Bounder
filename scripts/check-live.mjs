@@ -12,6 +12,7 @@ import { isMainModule, repositoryRoot } from "./lib/cli-helpers.mjs";
 export const DEFAULT_ATTEMPTS = 1;
 export const DEFAULT_DELAY_MS = 20_000;
 export const REQUEST_TIMEOUT_MS = 15_000;
+export const MAX_LIVE_RESPONSE_BYTES = 2 * 1024 * 1024;
 const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
 
 export function parseCheckLiveArguments(args) {
@@ -48,7 +49,46 @@ export function parseCheckLiveArguments(args) {
   return options;
 }
 
-async function fetchText(fetchImpl, url, timeoutMs) {
+async function readBoundedText(response, maxBytes = MAX_LIVE_RESPONSE_BYTES) {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new Error(`response exceeds ${maxBytes}-byte limit`);
+  }
+  if (!response.body || typeof response.body.getReader !== "function") {
+    const buffer = new Uint8Array(await response.arrayBuffer());
+    if (buffer.byteLength > maxBytes) {
+      throw new Error(`response exceeds ${maxBytes}-byte limit`);
+    }
+    return new TextDecoder("utf-8").decode(buffer);
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error(`response exceeds ${maxBytes}-byte limit`);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const combined = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8").decode(combined);
+}
+
+async function fetchText(fetchImpl, url, timeoutMs, maxBytes = MAX_LIVE_RESPONSE_BYTES) {
+  const expectedOrigin = new URL(url).origin;
   const response = await fetchImpl(url, {
     method: "GET",
     redirect: "follow",
@@ -56,7 +96,18 @@ async function fetchText(fetchImpl, url, timeoutMs) {
     headers: { "cache-control": "no-cache" },
     signal: AbortSignal.timeout(timeoutMs)
   });
-  return { status: response.status, contentType: response.headers.get("content-type") || "", body: await response.text() };
+  if (response.url) {
+    const finalOrigin = new URL(response.url).origin;
+    if (finalOrigin !== expectedOrigin) {
+      await response.body?.cancel?.();
+      throw new Error(`redirected across origins from ${expectedOrigin} to ${finalOrigin}`);
+    }
+  }
+  return {
+    status: response.status,
+    contentType: response.headers.get("content-type") || "",
+    body: await readBoundedText(response, maxBytes)
+  };
 }
 
 export async function observeLive({ url, expectedVersion, fetchImpl = fetch, timeoutMs = REQUEST_TIMEOUT_MS, now = () => Date.now() }) {

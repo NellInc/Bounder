@@ -116,6 +116,19 @@ test("mirrored manipulator contract bytes match the pinned mirror", async () => 
   }
 });
 
+const MIRRORED_GROUND_SHA256 = Object.freeze({
+  "data/creedspace-bounder-ground-g1-golden-v1.json": "e4223f53a63263de49d828dd66b693a8a70951d40051d38552aa97b5b8b6fdde",
+  "data/creedspace-bounder-ground-golden-v1.json": "e4e64241a97a45037c9281bf528ff59b630e9360234d18d1ba6927e578813e15",
+  "data/creedspace-bounder-ground-profile-v1.example.json": "b773177ac233131aca42556461ce226b056a020a196174288423b20ce265edac",
+  "schemas/creedspace-bounder-ground-profile-v1.schema.json": "42026b5ad6c5b0355395006d507bdf62ede3cb2f0da8b495549b5fbc69010f1d"
+});
+test("mirrored ground contract bytes match the pinned mirror", async () => {
+  for (const [path, expected] of Object.entries(MIRRORED_GROUND_SHA256)) {
+    const digest = createHash("sha256").update(await readFile(new URL(path, root))).digest("hex");
+    assert.equal(digest, expected, `${path} changed; re-mirror deliberately and update the pin`);
+  }
+});
+
 const schemaErrorSummary = (errors) => (errors ?? [])
   .map(({ instancePath, keyword, message }) => `${instancePath || "/"} ${keyword}: ${message}`)
   .join("\n");
@@ -782,4 +795,63 @@ test("manipulator profile contract validates its mirrored example and signed gol
 
   assertSchemaInvalid(schemaID, mutate(example, (value) => { value.constraints.unexpected = true; }), "unknown constraint", /additionalProperties/);
   assertSchemaInvalid(schemaID, mutate(example, (value) => { value.ttl_seconds = 5; }), "ttl below floor", /minimum/);
+});
+
+const assertGroundPolicyRelations = (candidate, expectedTTLSeconds) => {
+  assert.deepEqual(Object.keys(candidate).sort(), [...MANIPULATOR_POLICY_KEYS].sort(), "ground policy fields are closed");
+  assert.equal(candidate.version, "creedspace-bounder-ground-policy/v1");
+  assert.equal(candidate.issuer, "creed.space/fleet", "ground policy issuer");
+  assert.match(candidate.policy_id, /^sha256:[0-9a-f]{64}$/);
+  assert.ok(Number.isSafeInteger(candidate.sequence) && candidate.sequence >= 1);
+  const [issued, notBefore, expires] = [candidate.issued_at, candidate.not_before, candidate.expires_at]
+    .map((value) => parseRFC3339(value, "ground policy time").epochNanoseconds);
+  assert.ok(issued <= notBefore && notBefore < expires, "ground policy validity must be ordered");
+  assert.equal(expires - issued, BigInt(expectedTTLSeconds) * 1_000_000_000n, "ground policy TTL must equal the profile");
+  if (candidate.constraints.platform_class === "unitree_g1") {
+    assert.equal(candidate.constraints.safe_hold_mode, "g1_firmware_damp", "unitree_g1 must require g1_firmware_damp");
+  }
+};
+
+test("ground profile contract validates its mirrored example and signed Go2 and G1 golden vectors", async () => {
+  const schemaID = "https://www.bounder.io/schemas/creedspace-bounder-ground-profile-v1.schema.json";
+  const [example, go2Golden, g1Golden] = await Promise.all([
+    readFile(new URL("data/creedspace-bounder-ground-profile-v1.example.json", root), "utf8").then(JSON.parse),
+    readFile(new URL("data/creedspace-bounder-ground-golden-v1.json", root), "utf8").then(JSON.parse),
+    readFile(new URL("data/creedspace-bounder-ground-g1-golden-v1.json", root), "utf8").then(JSON.parse)
+  ]);
+  assertSchemaValid(schemaID, example, "ground profile example");
+
+  for (const [label, golden, expectedPlatform, expectedSafeMode, matchExample] of [
+    ["unitree_go2", go2Golden, "unitree_go2", "go2_stop_damp", true],
+    ["unitree_g1", g1Golden, "unitree_g1", "g1_firmware_damp", false]
+  ]) {
+    assertSchemaValid(schemaIDs.envelope, golden.envelope, `${label} ground policy envelope`);
+    const payloadBytes = decodeCanonicalBase64(golden.envelope.payload, `${label} ground payload`);
+    const signature = decodeCanonicalBase64(golden.envelope.signature, `${label} ground signature`);
+    assert.equal(
+      verifySignature(null, payloadBytes, rawEd25519PublicKey(golden.public_key, `${label} public key`), signature),
+      true,
+      `published ${label} ground signature must verify`
+    );
+    const groundPolicy = parseStrictJSON(payloadBytes, `${label} ground payload`);
+    assert.equal(groundPolicy.version, "creedspace-bounder-ground-policy/v1");
+    assert.equal(groundPolicy.constraints.platform_class, expectedPlatform);
+    assert.equal(groundPolicy.constraints.safe_hold_mode, expectedSafeMode);
+    assertSchemaValid(
+      schemaID,
+      { version: example.version, ttl_seconds: example.ttl_seconds, constraints: groundPolicy.constraints },
+      `golden-derived ${label} ground profile`
+    );
+    assert.deepEqual(Object.keys(golden).sort(), ["envelope", "public_key", "version"]);
+    assert.equal(golden.version, "creedspace-bounder-ground-golden/v1");
+    assert.equal(golden.public_key, goldenVector.public_key);
+    assert.equal(golden.envelope.public_key_id, goldenVector.envelope.public_key_id);
+    assertGroundPolicyRelations(groundPolicy, example.ttl_seconds);
+    if (matchExample) {
+      assert.deepEqual(groundPolicy.constraints, example.constraints, "Go2 signed constraints must equal the mirrored example");
+    }
+  }
+
+  assertSchemaInvalid(schemaID, mutate(example, (value) => { value.constraints.unexpected = true; }), "unknown ground constraint", /additionalProperties/);
+  assertSchemaInvalid(schemaID, mutate(example, (value) => { value.constraints.max_telemetry_age_ms = 5; }), "telemetry age below floor", /minimum/);
 });

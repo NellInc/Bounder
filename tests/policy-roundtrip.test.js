@@ -19,6 +19,7 @@ import {
   verifyEnvelope
 } from "../policy-roundtrip.js";
 import { ED25519_UNSUPPORTED_MESSAGE, probeEd25519Support } from "../ui/policy-panel.js";
+import { validateGroundPolicy, validateManipulatorPolicy } from "../runtime/policy/contracts.js";
 
 const root = new URL("../", import.meta.url);
 const encoder = new TextEncoder();
@@ -1001,4 +1002,101 @@ test("the Ed25519 probe only changes the idle wording and never disables inspect
   assert.equal(await probeEd25519Support(), true);
   assert.equal(await probeEd25519Support({ subtle: { importKey: async () => { throw new DOMException("no", "NotSupportedError"); } } }), false);
   assert.equal(await probeEd25519Support(null), false);
+});
+
+test("verifyEnvelope and policy panel verify mirrored Unitree Go2, G1, and manipulator preview vectors", async () => {
+  const [go2Bytes, g1Bytes, manipBytes] = await Promise.all([
+    readFile(new URL("data/creedspace-bounder-ground-golden-v1.json", root)),
+    readFile(new URL("data/creedspace-bounder-ground-g1-golden-v1.json", root)),
+    readFile(new URL("data/creedspace-bounder-manipulator-golden-v1.json", root))
+  ]);
+  const go2 = await verifyEnvelope(parseStrictJSON(go2Bytes, "go2"));
+  assert.equal(go2.policy.version, "creedspace-bounder-ground-policy/v1");
+  assert.equal(go2.policy.subject, "unitree-go2-alpha");
+  assert.equal(go2.policy.constraints.safe_hold_mode, "go2_stop_damp");
+
+  const g1 = await verifyEnvelope(parseStrictJSON(g1Bytes, "g1"));
+  assert.equal(g1.policy.version, "creedspace-bounder-ground-policy/v1");
+  assert.equal(g1.policy.constraints.platform_class, "unitree_g1");
+  assert.equal(g1.policy.constraints.safe_hold_mode, "g1_firmware_damp");
+
+  const manip = await verifyEnvelope(parseStrictJSON(manipBytes, "manipulator"));
+  assert.equal(manip.policy.version, "creedspace-bounder-manipulator-policy/v1");
+  assert.equal(manip.policy.subject, "bounder-yam-alpha");
+
+  // Cross-profile mismatch must fail at policy stage.
+  const crossProfile = parseStrictJSON(go2Bytes, "go2");
+  crossProfile.version = "creedspace-bounder-golden/v1";
+  await assert.rejects(verifyEnvelope(crossProfile), /unsupported policy version/);
+
+  // Browser panel renders verified preview vector cleanly without fetching drone round-trip receipt.
+  const ui = fakePolicyPanel();
+  let fetchedRoundTrip = false;
+  const controller = bootstrapPolicyRoundTrip(ui.root, {
+    fetchJSON: async () => { fetchedRoundTrip = true; throw new Error("unexpected fetch"); },
+    now: () => go2.validity.notBefore + 1000
+  });
+  await controller.inspectBytes(new Uint8Array(go2Bytes), { isCurrent: () => true, signal: new AbortController().signal });
+  assert.equal(fetchedRoundTrip, false);
+  assert.equal(ui.status.dataset.state, "verified");
+  assert.equal(ui.fields.subject.textContent, "unitree-go2-alpha");
+  assert.equal(ui.steps.receipt.dataset.state, "unmatched");
+  controller.cancel();
+});
+
+test("ground and manipulator policy validators enforce closed contracts and safety floors", async () => {
+  const [go2Bytes, manipBytes] = await Promise.all([
+    readFile(new URL("data/creedspace-bounder-ground-golden-v1.json", root)),
+    readFile(new URL("data/creedspace-bounder-manipulator-golden-v1.json", root))
+  ]);
+  const go2Policy = (await verifyEnvelope(parseStrictJSON(go2Bytes, "go2"))).policy;
+  const manipPolicy = (await verifyEnvelope(parseStrictJSON(manipBytes, "manip"))).policy;
+
+  const groundCases = [
+    [(p) => { p.version = "wrong/v1"; }, /unsupported policy version/],
+    [(p) => { p.issuer = "untrusted"; }, /issuer is invalid/],
+    [(p) => { p.source_policies = []; }, /source policy provenance/],
+    [(p) => { p.source_policies[0].level = "global"; }, /source policy level/],
+    [(p) => { p.source_policies.push(clone(p.source_policies[0])); }, /duplicate ID/],
+    [(p) => { p.issued_at = p.expires_at; }, /validity timestamps/],
+    [(p) => { p.constraints.platform_class = "spot"; }, /platform_class/],
+    [(p) => { p.constraints.safe_hold_mode = "drop"; }, /safe_hold_mode/],
+    [(p) => { p.constraints.platform_class = "unitree_g1"; p.constraints.safe_hold_mode = "go2_stop_damp"; }, /g1_firmware_damp/],
+    [(p) => { p.constraints.prohibited_sport_api_ids = "2059"; }, /must be an array/],
+    [(p) => { p.constraints.prohibited_sport_api_ids = [2059, 2059]; }, /duplicates/],
+    [(p) => { p.constraints.required_mettle_tier = "copper"; }, /required_mettle_tier/]
+  ];
+  for (const [mutate, pattern] of groundCases) {
+    const candidate = clone(go2Policy);
+    mutate(candidate);
+    assert.throws(() => validateGroundPolicy(candidate), pattern);
+  }
+
+  const manipCases = [
+    [(p) => { p.constraints.hazard_classes = []; }, /must be an object/],
+    [(p) => { p.constraints.hazard_classes = { "BAD!": ["x"] }; }, /hazard_classes is invalid/],
+    [(p) => { p.constraints.protected_classes = "human"; }, /must be an array/],
+    [(p) => { p.constraints.protected_classes = ["human", "human"]; }, /protected_classes is invalid/],
+    [(p) => { p.constraints.hazard_targets.protected = ["human"]; }, /reserve protected/],
+    [(p) => { p.constraints.min_distance_metres = []; }, /must be an object/],
+    [(p) => { p.constraints.min_distance_metres = { "unknown:protected": 0.5 }; }, /pair.*invalid/],
+    [(p) => { p.constraints.min_distance_metres = { "a:b:c": 0.5 }; }, /pair.*invalid/],
+    [(p) => { p.constraints.prohibit_release_into = []; }, /must be an object/],
+    [(p) => { p.constraints.prohibit_release_into = { unknown: ["x"] }; }, /prohibit_release_into is invalid/],
+    [(p) => {
+      const [h] = Object.keys(p.constraints.hazard_classes);
+      p.constraints.prohibit_release_into = { [h]: ["unknown_target"] };
+    }, /unknown family/],
+    [(p) => {
+      const [h] = Object.keys(p.constraints.hazard_classes);
+      p.constraints.prohibit_pour_when_vessel_contains = { [h]: ["unknown_hazard"] };
+    }, /unknown family/],
+    [(p) => { p.constraints.require_human_authorization_for_classes = ["unknown_hazard"]; }, /human auth class is unknown/],
+    [(p) => { p.constraints.required_mettle_tier = "copper"; }, /required_mettle_tier/]
+  ];
+  for (const [mutate, pattern] of manipCases) {
+    const candidate = clone(manipPolicy);
+    mutate(candidate);
+    assert.throws(() => validateManipulatorPolicy(candidate), pattern);
+  }
 });
