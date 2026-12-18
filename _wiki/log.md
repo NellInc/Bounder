@@ -168,3 +168,7 @@ Boundary: presentation only; no evidence, schema, contract, CSP weakening, brows
 Updated: seams/evidence-provenance, index, log
 Changed: replaced `assets/video/bounder-explainer-v1.mp4` and `.jpg` with the "Flight Test Ledger" v2 explainer (`assets/video/bounder-explainer-v2.mp4`, 29.1 MB faststart H.264 1080p30, and `.jpg`), preserving the verified narration, Suno Pro score, and 40-cue English captions (`assets/video/bounder-explainer-v1.vtt`); updated `index.html`, `assets/video/README.md`, `tests/site-quality.test.js`, `CHANGELOG.md`, and `.well-known/security.txt`; repointed the shifted `CHANGELOG.md:22-25` citation in `seams/evidence-provenance.md`.
 Boundary: presentation media and release metadata only; no evidence schema, contract, CSP, or local authority rule changed.
+
+## [2026-12-18] Recorded altitude check
+
+Recorded the homepage link to the altitude scenario in [[bounder:systems/site-architecture]]. Refreshed release citations for the 1.2.14 candidate and the 1.2.13 seal (`CHANGELOG.md:3-11`).
