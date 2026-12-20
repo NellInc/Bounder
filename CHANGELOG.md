@@ -1,6 +1,12 @@
 # Changelog
 
-## 1.2.14 · 2026-12-18 (source candidate, unsealed)
+## 1.2.15 · 2026-12-20 (source candidate, unsealed)
+
+The homepage now plays the reviewed v3 explainer with the original voice track, captions and transcript. The v2 master remains available at its existing address.
+
+## 1.2.14 · 2026-12-18
+
+Sealed by `release/bounder-reference-v1.2.14.manifest.json`.
 
 Linked the local Guardian explanation to the recorded altitude check in the simulator. The recorded decision and policy are unchanged.
 
