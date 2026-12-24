@@ -1,6 +1,18 @@
 # Changelog
 
-## 1.2.13 · 2026-12-12 (source candidate, unsealed)
+## 1.2.15 · 2026-12-20 (source candidate, unsealed)
+
+The homepage now plays the reviewed v3 explainer with the original voice track, captions and transcript. The v2 master remains available at its existing address.
+
+## 1.2.14 · 2026-12-18
+
+Sealed by `release/bounder-reference-v1.2.14.manifest.json`.
+
+Linked the local Guardian explanation to the recorded altitude check in the simulator. The recorded decision and policy are unchanged.
+
+## 1.2.13 · 2026-12-12
+
+Sealed by `release/bounder-reference-v1.2.13.manifest.json`.
 
 Applied the LLM UI Smells audit across published pages and stylesheets, added automated UI-smells and MP4 faststart guards to the static sitebuilder (`scripts/build-site.mjs`), added the mirrored ground/legged robot (Unitree Go2 and G1) profile preview alongside the manipulator preview, and extended the browser contract verifier to verify signed ground and manipulator preview vectors locally.
 

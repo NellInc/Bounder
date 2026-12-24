@@ -518,3 +518,16 @@ test("English caption cues are ordered and stay inside the two-minute film", asy
     previousEnd = end;
   }
 });
+
+test("VideoObject structured data declares uploadDate as an ISO 8601 datetime with timezone", async () => {
+  const html = await readSiteFile("index.html");
+  const graph = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])["@graph"];
+  const video = graph.find((entry) => entry["@type"] === "VideoObject");
+  assert.ok(video, "index.html lost its VideoObject structured data");
+  assert.match(
+    video.uploadDate,
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/,
+    `VideoObject.uploadDate must include time and timezone offset: ${video.uploadDate}`
+  );
+  assert.ok(!Number.isNaN(Date.parse(video.uploadDate)), `VideoObject.uploadDate is not a valid date: ${video.uploadDate}`);
+});
