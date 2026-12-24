@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -118,6 +118,19 @@ test("full live check verifies canonical metadata, security.txt, simulator.html,
   assert.equal(passed.security_txt_status, 200);
   assert.equal(passed.simulator_status, 200);
   assert.equal(passed.not_found_status, 404);
+
+  // The CLI also holds the homepage to the checkout it runs from, since pages can change without a new VERSION.
+  const checkout = await mkdtemp(join(tmpdir(), "bounder-live-checkout-"));
+  t.after(() => rm(checkout, { recursive: true, force: true }));
+  await copyFile(join(root, "VERSION"), join(checkout, "VERSION"));
+  await copyFile(join(root, "index.html"), join(checkout, "index.html"));
+  const full = (...args) => runCheckLiveCli(["--url", `http://127.0.0.1:${port}`, "--full", ...args], { log() {} }, { root: checkout });
+  assert.deepEqual((await full()).failures, []);
+  await writeFile(join(checkout, "index.html"), "<!doctype html><title>Changed without a new VERSION</title>\n");
+  const unpublished = await full();
+  assert.equal(unpublished.verified, false);
+  assert.deepEqual(unpublished.failures, ["homepage does not match this checkout's index.html"]);
+  assert.deepEqual((await full("--expect-version", "1.2.13")).failures, []);
 
   const mockFull = (overrides = {}) => async (target) => {
     const parsed = new URL(target);

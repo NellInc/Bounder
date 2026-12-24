@@ -44,7 +44,7 @@ Bounder is a restraint-only physical interlock: protective rules can only hold a
 ## Evidence on Hand
 
 - Recorded Go-engine scenario receipts (`data/bounder-receipts.v1.json`) and 100-Guardian multi-platform staging pilot (`data/bounder-staging-pilot.v1.json`).
-- Recorded 16-Guardian Fleet observation (`data/bounder-fleet-evidence.v1.json`), cross-language Ed25519 golden vector and Go round-trip receipt (`data/creedspace-bounder-golden-v1.json`, `data/creedspace-bounder-roundtrip-v1.json`), and manipulator profile preview (`data/creedspace-bounder-manipulator-*.json`).
+- Recorded 16-Guardian Fleet observation (`data/bounder-fleet-evidence.v1.json`), cross-language Ed25519 golden vector and Go round-trip receipt (`data/creedspace-bounder-golden-v1.json`, `data/creedspace-bounder-roundtrip-v1.json`), and manipulator and ground profile previews (`data/creedspace-bounder-manipulator-*.json`, `data/creedspace-bounder-ground-*.json`).
 - Closed JSON Schemas (`schemas/`), immutable SHA-256 release manifests (`release/`), developer contract guide (`guides/INTEGRATION.md`), two-minute narrated explainer film with English captions and transcript (`assets/video/`), self-hosted Three.js (`vendor/three/`), and credited photography (`images/CREDITS.md`).
 - **Explicit absences (do not fabricate):** Deployed hardware validation, hardware-in-the-loop testing, live Fleet backend performance measurements, customer testimonials or case studies, commercial pricing, and human or regulatory safety certification remain unverified and absent.
 

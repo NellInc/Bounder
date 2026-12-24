@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data:; style-src 'self'; form-action 'none'; script-src 'self' 'sha256-wXl2mfr2gkiEcqcqH9Ptf2hLCVHniQiPPo79NZ+VDXY='; connect-src 'self' https://bounder-fleet-continuity-staging.onrender.com; frame-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data:; style-src 'self'; form-action 'none'; script-src 'self' 'sha256-wXl2mfr2gkiEcqcqH9Ptf2hLCVHniQiPPo79NZ+VDXY='; connect-src 'self' https://bounder-staging.creed.space; frame-src 'self'">
   <link rel="icon" href="favicon.ico" sizes="32x32">
   <link rel="icon" href="assets/bounder-mark.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -15,7 +15,7 @@
   <link rel="canonical" href="https://www.bounder.io/">
   <meta name="theme-color" content="#11130f">
   <meta name="color-scheme" content="only light">
-  <meta name="bounder-continuity-feed" content="https://bounder-fleet-continuity-staging.onrender.com/evidence.json">
+  <meta name="bounder-continuity-feed" content="https://bounder-staging.creed.space/evidence.json">
   <meta name="bounder-continuity-public-key" content="3bc3dbee78cee5ce637578b5f89cb7f4125aa7ab9af5974f5a4bde7d37bd1130">
   <meta name="bounder-continuity-key-id" content="bounder_continuity_evidence_2026_r1">
 
@@ -359,7 +359,6 @@
     <section class="explainer section" id="explainer" aria-labelledby="explainer-title">
       <div class="section-heading section-heading-offset" data-reveal>
         <h2 id="explainer-title">Bounder, in two minutes.</h2>
-        <p>Follow authority from human intent to a bounded physical response, then explore the simulation testbed.</p>
       </div>
       <figure class="explainer-film">
         <video id="bounder-explainer" controls playsinline preload="auto" width="1920" height="1080"
@@ -419,7 +418,7 @@
           <div>
             <h3>Bound</h3>
             <p>The local Guardian checks the signature, subject, expiry, replay sequence, action scope, and what its own sensors see right now.</p>
-            <p>In the <a href="simulator.html?scenario=altitude#scenario-lab">recorded altitude check</a>, the Guardian denies a request to loiter at 120 metres because the aircraft is above the signed ceiling.</p>
+            <p>In the <a href="simulator.html?scenario=altitude#scenario-lab">recorded altitude check</a>, the Guardian denies a request to loiter because the aircraft, at 120 metres, is above the signed ceiling.</p>
           </div>
         </li>
         <li>
@@ -532,7 +531,7 @@
         <p data-continuity-note>Checking the live feed’s signature and freshness.</p>
         <noscript><p class="continuity-noscript">Live verification runs in your browser and needs JavaScript, so no live figures are shown. The figures above are from the recorded <span class="nowrap">100-Guardian</span> run.</p></noscript>
         <div class="continuity-links">
-          <a href="https://bounder-fleet-continuity-staging.onrender.com/evidence.json" target="_blank" rel="noopener noreferrer" title="The raw envelope: an Ed25519 signature over a base64-encoded JSON payload">Signed envelope, base64 JSON <span aria-hidden="true">↗</span></a>
+          <a href="https://bounder-staging.creed.space/evidence.json" target="_blank" rel="noopener noreferrer" title="The raw envelope: an Ed25519 signature over a base64-encoded JSON payload">Signed envelope, base64 JSON <span aria-hidden="true">↗</span></a>
           <a href="simulator.html#fleet-evidence">Browse the recorded 100-Guardian run</a>
           <a href="data/bounder-staging-pilot.v1.json">Recorded run as JSON</a>
         </div>
@@ -575,7 +574,6 @@
 
   <footer class="site-footer">
     <a class="wordmark" href="#top" aria-label="Bounder home"><span class="brand-lockup" aria-hidden="true"></span></a>
-    <p>Trust at the point of action.</p>
     <nav class="secondary-nav" aria-label="Footer navigation">
       <a href="terms.html">Terms</a>
       <a href="privacy.html">Privacy</a>

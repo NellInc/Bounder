@@ -1,6 +1,44 @@
 # Changelog
 
-## 1.2.15 · 2026-12-20 (source candidate, unsealed)
+## 1.2.16 · 2026-12-24 (source candidate, unsealed)
+
+A full audit of the pages, the simulator and its 3D town, with the live continuity feed reconnected.
+
+### Added
+
+- `runtime/observability/decision-triage.js`, an optional advisory review of Fleet summaries and mission text by an external model. It can only add a hold. No page loads it, and the interlock's decisions do not depend on it.
+
+### Fixed
+
+- The homepage reads the live continuity feed from `bounder-staging.creed.space`. The former Render address answers 404, so the page could only show its recorded run. The privacy notice and terms now name Hetzner as the feed's host, and say that an open page repeats the request about every five minutes.
+- 3D town: the sky's horizon takes the colour of the fog that the countryside fades into, road markings stop at junctions and crossings, protection boundaries lie on the road instead of beneath it, the route uses the legend's own green, and marker labels are drawn at the screen's resolution, clear of the aircraft. The drone's skids and the mapping of its hull texture are rebuilt. The operating-window scenario lights windows and street lamps.
+- A scene first laid out off screen, or scrolled to while the page is busy, is always drawn.
+- Choosing a scenario closes Fault replay, and opening Fault replay ends the guided tour, so the scene, the panel and the link always describe the same thing. A finished replay is no longer called paused when its page is hidden, and the replay controls wait until a fault is chosen.
+- When the browser drops the 3D view, the panel says so and no longer names the engine as its source. A link to a fault or the tour still opens there once the view returns.
+- The text view says when the vehicle adapter, not the engine, recorded a decision, as the 3D view does.
+- The policy verifier rejects an undeclared `length` member on a JSON object, which it used to overlook. A published example that cannot be downloaded reads as unavailable, in neutral colours, never as a rejection.
+- The homepage's altitude example says that the aircraft, not the request, is at 120 metres.
+
+### Changed
+
+- The guided tour's card opens directly above the scene, so each step and the scene it describes share the window. The scene stays in view beside an opened receipt, and lists its keyboard shortcuts only while it has focus.
+- The simulator embedded in the homepage offers the guided tour, the Fleet view and Play as well as its scenarios.
+- Standard detail follows the screen up to twice the CSS resolution. Low power works to a pixel budget, which keeps a phone's smaller scene sharp.
+- Taglines, subtitles and helper text are gone wherever the layout already says it. The phone navigation is larger, the contact page stacks from 760px, and a printed homepage includes the film's full transcript.
+
+### Accessibility
+
+- Windows High Contrast shows which controls are pressed. The policy file picker shows its keyboard focus, touch targets reach 44px, hover colours apply only where a pointer can hover, and links that open a new tab carry an arrow. Pausing a fault replay is announced.
+
+### Tooling
+
+- `npm run check:live -- --full` also compares the served homepage with this checkout's, since pages can change without a new `VERSION`. The build checks the film against the captions its page names, and `npm run check:changed -- --base` plans a moved file from both of its addresses.
+
+### Proof limits
+
+- Deployed Guardian performance, Fleet backend integration, hardware safety and human or regulatory review remain unverified.
+
+## 1.2.15 · 2026-12-20 (published without a sealed manifest)
 
 The homepage now plays the reviewed v3 explainer with the original voice track, captions and transcript. The v2 master remains available at its existing address.
 

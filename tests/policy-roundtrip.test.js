@@ -244,6 +244,21 @@ test("the evaluator holds outside the signed validity window and for actions the
   assert.equal(evaluatePolicyRequest(narrowed, request, evidenceFixture.receipt.evaluated_at).code, "allowed");
 });
 
+test("an undeclared length member is kept and rejected like any other unknown field", async () => {
+  // Arrays own a length by nature, so the snapshot skips it there; an object that carries one
+  // has an undeclared field, which must reach the exact-key checks.
+  for (const target of [(vector) => vector, (vector) => vector.envelope]) {
+    const vector = clone(vectorFixture);
+    target(vector).length = 1;
+    await assert.rejects(() => verifyEnvelope(vector), /unsupported fields/);
+  }
+  for (const target of [(evidence) => evidence, (evidence) => evidence.receipt, (evidence) => evidence.request]) {
+    const evidence = clone(evidenceFixture);
+    target(evidence).length = 1;
+    await assert.rejects(async () => validateRoundTripEvidence(evidence, await evidenceOptions()), /unsupported fields/);
+  }
+});
+
 test("an own __proto__ member is kept and rejected at the envelope stage, not silently dropped", async () => {
   const text = new TextDecoder().decode(vectorBytes);
   for (const [name, patched] of [
@@ -877,6 +892,8 @@ test("unavailable published vector offers a retry and local inspection without g
   });
   await controller.loadPublishedExample();
   assert.equal(ui.status.dataset.state, "rejected");
+  // Styled as missing evidence, never in the red of a failed check.
+  assert.equal(ui.status.dataset.reason, "unavailable");
   assert.match(ui.status.querySelector("strong").textContent, /retry the published example/);
   assert.match(ui.status.querySelector("strong").textContent, /local JSON file/);
   assert.equal(ui.sampleButton.disabled, false);
@@ -915,6 +932,7 @@ test("a receipt-evidence transport failure after verification is unavailable, no
   assert.equal(validations, 0);
   assert.equal(ui.status.dataset.state, "rejected");
   assert.equal(ui.status.querySelector("span").textContent, "Unavailable");
+  assert.equal(ui.status.dataset.reason, "unavailable");
   assert.match(ui.status.querySelector("strong").textContent, /^Recorded round-trip evidence request timed out\. Check your connection/);
   for (const step of ["envelope", "signature", "policy"]) {
     const element = ui.root.querySelector("[data-policy-roundtrip]").querySelectorAll("[data-policy-step]").find((item) => item.dataset.policyStep === step);
@@ -983,6 +1001,7 @@ test("a browser without Ed25519 WebCrypto is labelled unsupported, not as a reje
   await rejected.loadPublishedExample();
   assert.equal(ui.status.querySelector("span").textContent, "Rejected", "a bad signature is still a rejection");
   assert.equal(ui.status.dataset.state, "rejected");
+  assert.equal(ui.status.dataset.reason, undefined, "a verdict never carries the missing-evidence style");
   assert.equal(ui.steps.envelope.dataset.state, "verified");
   assert.equal(ui.steps.signature.dataset.state, "rejected");
   controller.cancel();

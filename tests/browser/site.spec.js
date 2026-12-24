@@ -18,7 +18,7 @@ test("continuity transport and proof lease work with native browser timers", asy
     const { createContinuityLeaseController, fetchContinuityEnvelope } =
       await import("/continuity-evidence.js");
     const envelope = await fetchContinuityEnvelope(
-      "https://bounder-fleet-continuity-staging.onrender.com/evidence.json",
+      "https://bounder-staging.creed.space/evidence.json",
       {
         fetchImpl: async () =>
           new Response('{"ok":true}', {
@@ -624,6 +624,10 @@ test("fault replay re-renders the scene from the recorded timeline, including wh
   await expect(page.locator(".legend-bounder").locator("..")).toContainText(
     "Bounder envelope",
   );
+  // Choosing a scenario hands the scene back to it, so the fault's details close with the fault.
+  await page.getByRole("button", { name: "Civilian buffer" }).click();
+  await expect(page.locator(".decision-code")).toHaveText("civilian_proximity");
+  await expect(page.locator("#fault-replay")).not.toHaveAttribute("open", /.*/);
   expect(errors).toEqual([]);
 });
 
@@ -899,6 +903,9 @@ test("the accessible evidence view renders recorded Fleet evidence and determini
   await expect(page.locator(".resilience-lab")).toBeVisible();
   await page.locator("[data-resilience-action='step']").click();
   await expect(page.locator(".resilience-event.is-current")).toHaveCount(1);
+  await page.getByRole("button", { name: "Civilian buffer" }).click();
+  await expect(page.locator(".decision-code")).toHaveText("civilian_proximity");
+  await expect(page.locator("#fault-replay")).not.toHaveAttribute("open", /.*/);
   expect(errors).toEqual([]);
 });
 
@@ -1144,6 +1151,21 @@ test("resilience transport controls and the scrubber move the console through re
     "bounder-aerial-001 (recorded as bounder-alpha)",
   );
 
+  // A replay that has finished stays finished: hiding the page must not call it paused.
+  await action("run").click();
+  await page.clock.runFor(2_200);
+  await expect(currentCode).toHaveText("signed_receipt");
+  await expect(transport).toHaveText("Evidence recorded");
+  await expect(action("pause")).toBeDisabled();
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: () => true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(transport).toHaveText("Evidence recorded");
+
   expect(errors).toEqual([]);
 });
 
@@ -1332,6 +1354,17 @@ test("accessible evidence honours scenario deep links and remains usable without
   ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Cleared route" }).click();
   await expect(page.locator(".decision-code")).toHaveText("allowed");
+  await expect(page.locator(".receipt-source")).toHaveText(
+    "Recorded interlock receipt (Go engine)",
+  );
+  // The vehicle adapter, not the engine, records a lost link, and the panel says so.
+  await page.goto("/simulator.html?webgl=off&scenario=link");
+  await expect(page.locator(".decision-code")).toHaveText(
+    "transport_unavailable",
+  );
+  await expect(page.locator(".receipt-source")).toHaveText(
+    "Recorded adapter receipt after Go engine verification",
+  );
   expect(errors).toEqual([]);
 });
 
@@ -1572,12 +1605,12 @@ const distinctColours = async (page, clip) => {
   }, png.toString("base64"));
 };
 
-test("the homepage embed shows a drawn scene once it scrolls into view at desktop widths", async ({
+test("the homepage embed shows a drawn scene and its controls once it scrolls into view, from phone to desktop", async ({
   browser,
 }) => {
   // Software-rendered frames can hold the main thread for many seconds on a loaded host.
-  test.setTimeout(240_000);
-  for (const width of [1440, 1920]) {
+  test.setTimeout(300_000);
+  for (const width of [390, 1440, 1920]) {
     const context = await browser.newContext({
       viewport: { width, height: 900 },
     });
@@ -1608,10 +1641,57 @@ test("the homepage embed shows a drawn scene once it scrolls into view at deskto
         await distinctColours(page, band),
         `${width}px embed shows only the stage background`,
       ).toBeGreaterThan(200);
+      for (const name of ["Guided tour", "Fleet view", "Play simulation"])
+        await expect(
+          frame.getByRole("button", { name, exact: true }),
+        ).toBeVisible();
     } finally {
       await context.close();
     }
   }
+});
+
+test("a stage that scrolls into view while the page is busy is still drawn", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  // After a long task one callback can carry several visibility changes, oldest first. Here every
+  // real change arrives behind a stale opposite one.
+  await page.addInitScript(() => {
+    window.IntersectionObserver = class extends window.IntersectionObserver {
+      constructor(callback, options) {
+        super(
+          (entries, observer) =>
+            callback(
+              entries.flatMap((entry) => [
+                { target: entry.target, isIntersecting: !entry.isIntersecting },
+                entry,
+              ]),
+              observer,
+            ),
+          options,
+        );
+      }
+    };
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/simulator.html?scenario=civilian");
+  const stage = page.locator(".simulator-stage");
+  await expect(stage).toHaveAttribute("data-receipts-ready", "true", {
+    timeout: 120_000,
+  });
+  await stage.evaluate((element) =>
+    element.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await expect(stage).toHaveAttribute("data-animation-state", "idle", {
+    timeout: 120_000,
+  });
+  const band = await stageSceneBand(page.mainFrame());
+  expect(
+    await distinctColours(page, band),
+    "the stage shows only its background",
+  ).toBeGreaterThan(200);
 });
 
 test("a layout change never clears the scene: same-size passes keep the canvas, real resizes redraw at once", async ({
@@ -1693,9 +1773,26 @@ test("every guided-tour step leaves a drawn scene on the stage", async ({
     await expect(stage).toHaveAttribute("data-animation-state", "idle", {
       timeout: 120_000,
     });
-    await stage.evaluate((element) =>
-      element.scrollIntoView({ block: "center", behavior: "instant" }),
-    );
+    // The tour brings its card and the scene it describes on screen together, without help.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const card = document
+              .querySelector("[data-operator-tour]")
+              .getBoundingClientRect();
+            const scene = document
+              .querySelector(".simulator-stage")
+              .getBoundingClientRect();
+            return (
+              card.top >= 0 &&
+              scene.top >= card.bottom &&
+              scene.bottom <= window.innerHeight
+            );
+          }),
+        { message: `tour step ${step + 1} leaves its card or scene off screen` },
+      )
+      .toBe(true);
     await page.evaluate(
       () =>
         new Promise((resolve) =>

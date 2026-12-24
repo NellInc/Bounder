@@ -3,7 +3,7 @@
 <!-- wiki:type = seam -->
 <!-- wiki:scope = bounder -->
 <!-- wiki:created = 2026-08-31 -->
-<!-- wiki:updated = 2026-12-18 -->
+<!-- wiki:updated = 2026-12-24 -->
 <!-- wiki:status = active -->
 
 ## Summary
@@ -34,7 +34,7 @@ allowlisted publication artifact
 deployed bytes + time-bounded live observations
 ```
 
-The website’s published fixtures include deterministic receipts, Fleet evidence, a signed policy vector, a signed round-trip record, the mirrored manipulator preview, and schemas. (`README.md:41-47 "creedspace-bounder-roundtrip-v1.json"`; `README.md:49 "Mirrored preview of the manipulator profile contract"`) The browser verifies strict structures, bounded transports, selected signatures, relationships, and freshness according to the surface being inspected. (`guides/INTEGRATION.md:74-84 "Inspection is entirely local"`; `SECURITY.md:47-54 "cannot authenticate those signatures"`)
+The website’s published fixtures include deterministic receipts, Fleet evidence, a signed policy vector, a signed round-trip record, the mirrored manipulator and ground previews, and schemas. (`README.md:41-47 "creedspace-bounder-roundtrip-v1.json"`; `README.md:49 "Mirrored preview of the manipulator profile contract"`) The browser verifies strict structures, bounded transports, selected signatures, relationships, and freshness according to the surface being inspected. (`guides/INTEGRATION.md:74-84 "Inspection is entirely local"`; `SECURITY.md:47-54 "cannot authenticate those signatures"`)
 
 ## Proof Lattice
 
@@ -84,9 +84,9 @@ Recommended rules:
 5. Any incompatible change requires a contract version change.
 6. Evidence generation and publication both fail when ownership or compatibility is ambiguous.
 
-### Mirrored manipulator preview
+### Mirrored manipulator and ground previews
 
-One contract family is published without producer derivation. The manipulator profile schema, its example profile and a signed golden vector are copied from the private producer, which does not yet list them in its evidence statement, so no derivation run covers their bytes. The schema's `$id` was moved under `https://www.bounder.io/schemas/` in this repository ahead of the producer, so that one schema is not yet byte-identical to its source, which breaks recommended rule 3 until the producer adopts the same bytes. Two compensating controls hold meanwhile: new release manifests record each of the three files as a recorded observation with an explicit limitation, and a unit test pins all three SHA-256 digests, so a re-keyed or re-signed vector cannot pass by carrying its own public key. The golden vector declares `creedspace-bounder-manipulator-golden/v1`, which the browser's policy verifier rejects, and no schema is published for its signed `creedspace-bounder-manipulator-policy/v1` payload. The family is not registered as a descriptor artifact: every artifact entry describes a producer-derived output, and registration follows producer adoption. (`scripts/generate-release-manifest-v2.mjs:49-55 "no producer derivation covers these bytes"`; `tests/receipt-bundle.test.js:107-112 "mirrored manipulator contract bytes match the pinned mirror"`; `runtime/policy/contracts.js:154 "unsupported vector version"`; `guides/INTEGRATION.md:50-72 "Manipulator profile preview"`)
+Two contract families, manipulator and ground, are published without producer derivation. Their profile schemas, example profiles and signed golden vectors, seven files in all, are copied from the private producer, which does not yet list them in its evidence statement, so no derivation run covers their bytes. The manipulator schema's `$id` was moved under `https://www.bounder.io/schemas/` in this repository ahead of the producer, so that one schema is not yet byte-identical to its source, which breaks recommended rule 3 until the producer adopts the same bytes. Two compensating controls hold meanwhile: new release manifests record each of the seven files as a recorded observation with an explicit limitation, and unit tests pin all seven SHA-256 digests, so a re-keyed or re-signed vector cannot pass by carrying its own public key. The browser's policy verifier checks the three golden vectors locally under the simulation key, without a matching Go round-trip receipt, and no schema is published for their signed policy payloads. Neither family is registered as a descriptor artifact: every artifact entry describes a producer-derived output, and registration follows producer adoption. (`scripts/generate-release-manifest-v2.mjs:49-55 "no producer derivation covers these bytes"`; `tests/receipt-bundle.test.js:112 "mirrored manipulator contract bytes match the pinned mirror"`; `tests/receipt-bundle.test.js:125 "mirrored ground contract bytes match the pinned mirror"`; `tests/policy-roundtrip.test.js:1026 "verifyEnvelope and policy panel verify mirrored"`; `guides/INTEGRATION.md:50-72 "Manipulator profile preview"`; `guides/INTEGRATION.md:204-226 "Ground and legged robot profile preview"`)
 
 The website has closed schemas and independent semantic validators. The producer exporter copies the canonical contracts and regenerates the three derived website artifacts from a clean immutable producer commit; the website verifier checks every declared hash and byte. (`schemas/bounder.receipt.v1.schema.json:1-20`; `runtime/simulator/contracts-core.js:464-559`; `scripts/verify-producer-derivation.mjs:104-140`)
 
@@ -123,7 +123,7 @@ Historical manifests remain byte-immutable and retain their original semantics. 
 
 ### Release status
 
-Every version from 1.0.0 to 1.2.2, plus 1.2.4 and 1.2.6 through 1.2.14, has a sealed manifest in `release/`. Versions 1.2.3 and 1.2.5 were published without sealed manifests; their changes were carried into 1.2.4 and 1.2.6 respectively. Git tags stop at v1.1.1. The changelog names the prior sealing manifest, and a unit test refuses a changelog that calls a sealed release unsealed, except the current `VERSION`, whose commit-A heading must stand at its own seal commit B. (`CHANGELOG.md:3 "(source candidate, unsealed)"`; `CHANGELOG.md:9-11 "bounder-reference-v1.2.14.manifest.json"`; `tests/release-manifest.test.js:1029-1074 "the changelog never calls a sealed release unsealed"`)
+Every version from 1.0.0 to 1.2.2, plus 1.2.4 and 1.2.6 through 1.2.14, has a sealed manifest in `release/`. Versions 1.2.3, 1.2.5 and 1.2.15 were published without sealed manifests; their changes were carried into 1.2.4, 1.2.6 and the 1.2.16 source candidate respectively. Git tags stop at v1.1.1. The changelog names the prior sealing manifest, and a unit test refuses a changelog that calls a sealed release unsealed, except the current `VERSION`, whose commit-A heading must stand at its own seal commit B. (`CHANGELOG.md:3 "(source candidate, unsealed)"`; `CHANGELOG.md:47-49 "bounder-reference-v1.2.14.manifest.json"`; `tests/release-manifest.test.js:1029-1074 "the changelog never calls a sealed release unsealed"`)
 
 ## Cross-Repository Verification
 

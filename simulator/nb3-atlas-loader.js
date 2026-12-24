@@ -148,6 +148,19 @@ export const ensurePlanarRoofUvs = (THREE, geometry) => {
   return true;
 };
 
+// Painted facades carry their windows in the texture, so an evening grade cannot light them as
+// geometry. Glass is the darkest paint on a facade: the shader adds the shared glow there only.
+const lightPaintedWindows = (material, glow) => {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.paintedWindowGlow = glow;
+    shader.fragmentShader = `uniform vec3 paintedWindowGlow;\n${shader.fragmentShader}`.replace(
+      "#include <emissivemap_fragment>",
+      `#include <emissivemap_fragment>
+      totalEmissiveRadiance += paintedWindowGlow * (1.0 - smoothstep(0.04, 0.11, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))));`
+    );
+  };
+};
+
 const createRegionMaterialClone = ({
   THREE,
   sourceMaterial,
@@ -209,6 +222,7 @@ export const applyNb3AtlasToScene = ({
   townBuildings = null,
   drone = null,
   fleetDrones = null,
+  paintedWindowGlow = null,
   manifest,
   atlasTexture
 }) => {
@@ -217,7 +231,7 @@ export const applyNb3AtlasToScene = ({
   atlasTexture.flipY = manifest.flipY !== false;
   atlasTexture.wrapS = THREE.ClampToEdgeWrapping;
   atlasTexture.wrapT = THREE.ClampToEdgeWrapping;
-  atlasTexture.anisotropy = 4;
+  atlasTexture.anisotropy = 8;
 
   const buildingGroups = Array.isArray(townBuildings) && townBuildings.length > 0
     ? townBuildings
@@ -261,6 +275,7 @@ export const applyNb3AtlasToScene = ({
         regionEntry,
         tintHex: "#ffffff"
       });
+      if (part === "facade" && paintedWindowGlow) lightPaintedWindows(material, paintedWindowGlow);
       child.userData.nb3FallbackMaterial = fallbackMaterial;
       child.material = material;
       createdMaterials.push(material);
@@ -337,6 +352,7 @@ export const loadNb3TownAtlas = async ({
   townBuildings = null,
   drone = null,
   fleetDrones = null,
+  paintedWindowGlow = null,
   startingQualityReason = "",
   manifestUrl = DEFAULT_NB3_MANIFEST_URL,
   atlasUrl = null,
@@ -400,6 +416,7 @@ export const loadNb3TownAtlas = async ({
       townBuildings,
       drone,
       fleetDrones,
+      paintedWindowGlow,
       manifest,
       atlasTexture
     });

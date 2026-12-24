@@ -3,7 +3,7 @@
 <!-- wiki:type = system -->
 <!-- wiki:scope = bounder -->
 <!-- wiki:created = 2026-08-31 -->
-<!-- wiki:updated = 2026-12-06 -->
+<!-- wiki:updated = 2026-12-24 -->
 <!-- wiki:status = active -->
 
 ## Summary
@@ -81,7 +81,7 @@ The public projection is deliberately narrower. It requires exactly 100 expected
 
 Three freshness bounds apply, and they are not the same bound. The reference projection inherits the snapshot's lease, at most the 90-second heartbeat validity window. The deployed public continuity feed is produced independently of this reference and signs its own, longer lease; this repository does not derive it. The browser accepts any signed lease of up to 30 minutes. (`runtime/observability/guardian-fleet-state.js:645-713 "heartbeat_validity_ms"`; `continuity-evidence.js:14 "MAX_VALIDITY_MS"`; `guides/INTEGRATION.md:151-157 "issued a proof about every five minutes"`)
 
-The staging feed could not be emitted by `projectPublicContinuity`. Envelopes fetched from the live feed and verified with the pinned key on 26 September 2026 were generated about every five minutes, each with a 900-second lease and a `cycle_duration_ms` of roughly 108,000 to 114,000. The reference snapshot validator refuses a lease longer than the 90-second heartbeat validity and a cycle longer than that same window, so the reference model would reject both. That observation came from the launch-readiness audit and is a snapshot of the feed on that date; the homepage monitor's refresh schedule assumes the same cadence. (`continuity-evidence.js:487-491 "roughly every five minutes with a 15-minute lease"`) Aligning the two would need either a separate public-projection budget in the reference model or a staging producer that runs inside the reference budgets; neither is claimed here. (`runtime/observability/guardian-fleet-state.js:658-660 "Fleet snapshot validity window is invalid"`; `runtime/observability/guardian-fleet-state.js:706 "Fleet cycle duration exceeds the observability window"`)
+The staging feed could not be emitted by `projectPublicContinuity`. Envelopes fetched from the live feed and verified with the pinned key on 24 December 2026 carried issue times on a five-minute grid, each with a 900-second lease and a `cycle_duration_ms` of roughly 47,000. The reference snapshot validator refuses a lease longer than the 90-second heartbeat validity, so the reference model would reject them. It also refuses a cycle longer than that window, which the cycles of roughly 108,000 to 114,000 milliseconds seen on 26 September 2026 would have failed. Each observation is a snapshot of the feed on its date; the homepage monitor's refresh schedule assumes the same cadence. (`continuity-evidence.js:487-491 "roughly every five minutes with a 15-minute lease"`) Aligning the two would need either a separate public-projection budget in the reference model or a staging producer that runs inside the reference budgets; neither is claimed here. (`runtime/observability/guardian-fleet-state.js:658-660 "Fleet snapshot validity window is invalid"`; `runtime/observability/guardian-fleet-state.js:706 "Fleet cycle duration exceeds the observability window"`)
 
 Sequence ranges carry separate floors. A policy sequence starts at 1, but checkpoint sequence 0 is a legal observation: a Guardian that has never taken a checkpoint is not a malformed one. Only a snapshot with no observed Guardian at all must report a zeroed range. (`runtime/observability/guardian-fleet-state.js:680-690 "checkpoint"`)
 

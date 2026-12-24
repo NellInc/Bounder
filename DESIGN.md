@@ -161,7 +161,7 @@ The palette anchors dark olive-tinted neutrals and cool mineral paper against a 
 - **Lime Signal** (`lime-signal`, `#a8cb67`): Primary call-to-action fill on dark surfaces, active interlock boundary lines, dark-surface `:focus-visible` outlines, text selection highlight on paper, and active console controls. Also pinned in `assets/bounder-mark.svg`.
 
 ### Secondary
-- **Oxide Red** (`oxide-red`, `#b83d26`): Safety-critical highlights, protected-zone indicators, section kickers on safety bands, form validation errors, and the status-card top rule.
+- **Oxide Red** (`oxide-red`, `#b83d26`): Safety-critical highlights, protected-zone indicators, the ground of the safety band, principle and application marks, form validation errors, and the status-card top rule.
 - **Held Crimson** (`held-crimson`, `#9b3020`): High-contrast decision verdict ink and 3px top accent bar when a recorded interlock receipt holds a requested action, plus solid failed-rule badges.
 - **Cleared Forest** (`cleared-forest`, `#356419`): High-contrast decision verdict ink and 3px top accent bar when all recorded interlock checks pass.
 
@@ -170,7 +170,7 @@ The palette anchors dark olive-tinted neutrals and cool mineral paper against a 
 - **Ochre Amber** (`ochre-amber`, `#d69223`): Civilian separation boundary marker in the simulator legend and 3D scene.
 - **Cobalt Blue** (`cobalt-blue`, `#3f91c9`): Friendly-force separation boundary marker and recorded pilot telemetry indicator.
 - **Seafoam Teal** (`seafoam-teal`, `#4eb5a0`): Humanitarian corridor boundary marker in the simulator.
-- **Meadow Green** (`meadow-green`, `#69a63c`): Illustrative route projection line in the simulator legend and 3D town.
+- **Meadow Green** (`meadow-green`, `#69a63c`): Illustrative route projection line in the simulator legend and 3D town. The town paints it as dashes over a dark casing, without tone mapping, so it matches the legend and reads on tarmac, paving and grass alike.
 
 ### Neutral
 - **Deep Charcoal Olive** (`deep-charcoal-olive`, `#11130f`): Primary ink on light surfaces, dark-section canvas, header/footer ground, dark evidence console ground, and light-surface `:focus-visible` ring. Pinned in `assets/bounder-mark.svg`.
@@ -204,7 +204,7 @@ The palette anchors dark olive-tinted neutrals and cool mineral paper against a 
 - **Headline** (`750`, `clamp(2.4rem, 5vw, 4.3rem)`, line-height `0.96`, tracking `-0.03em`): Major section statements, simulator hero (`clamp(3.2rem, 6.4vw, 5.8rem)`), and decision receipt outcome (`clamp(2.1rem, 3.2vw, 3.1rem)`).
 - **Title** (`700`, `clamp(1.4rem, 2.4vw, 2rem)`, line-height `1.12`, tracking `-0.02em`): Subsection headings, legal/policy `h2` headings (`1.75rem`), and evidence disclosure titles.
 - **Body** (`400`, `1rem` / `16px`, line-height `1.6`): Running editorial prose and explanations; legal and policy columns constrain measure to `58ch` (roughly 72 characters in Avenir) with `text-wrap: pretty`.
-- **Label** (`700`, `0.68rem` to `0.8rem`, tracking `0.04em` to `0.1em`, uppercase): Section eyebrows, navigation links (`0.73rem` desktop, `0.61rem` mobile), button labels, and status kickers.
+- **Label** (`700`, `0.68rem` to `0.8rem`, tracking `0.04em` to `0.1em`, uppercase): Navigation links (`0.73rem` desktop, `0.6875rem` mobile), button labels, and receipt and metric field names. Headings stand alone: no eyebrows, kickers or taglines.
 - **Code** (`600`, `0.74rem`, line-height `1.5`): Decision reason codes (`civilian_proximity`), policy digests, JSON receipts, and timestamps.
 
 ### Named Rules
@@ -215,28 +215,28 @@ The palette anchors dark olive-tinted neutrals and cool mineral paper against a 
 ## Layout
 
 Bounder uses a two-measure structural grid anchored by shared outer margins (`calc(100% - 3rem)` minimum gutter):
-- **Editorial measure (`1180px`)**: Governs the homepage, contact page, privacy notice, terms, and 404 page. Section headings pair a narrow metadata rail with display statements, and multi-column grids (`architecture-flow`, `principle-grid`, `application-list`, `continuity-metrics`) separate cells with 1px structural rules rather than card gaps.
-- **Workbench measure (`1440px`)**: Governs the standalone simulator page so header, hero, workbench, context band, and footer align on one outer edge. On desktop, `.simulator-grid` pairs the 16:9 3D stage (`minmax(0, 2.35fr)`) beside the Decision Receipt instrument card (`minmax(280px, 1fr)`), keeping both top edges aligned within `2px`.
+- **Editorial measure (`1180px`)**: Governs the homepage, contact page, privacy notice, terms, and 404 page. Section headings hold a `720px` column set in behind a `180px` margin, and multi-column grids (`architecture-flow`, `principle-grid`, `application-list`, `continuity-metrics`) separate cells with 1px structural rules rather than card gaps.
+- **Workbench measure (`1440px`)**: Governs the standalone simulator page so header, hero, workbench, context band, and footer align on one outer edge. On desktop, `.simulator-grid` pairs the 16:9 3D stage (`minmax(0, 2.35fr)`) beside the Decision Receipt instrument card (`minmax(280px, 1fr)`), keeping both top edges aligned within `2px`. Where the window is at least `760px` tall, the scene stays in view beside an opened receipt.
 
 **Responsive breakpoints (9 declared bands verified by Playwright sweep):**
-- `1050px`: Stacks workbench heading and compresses `.simulator-grid` to `minmax(0, 1.6fr) minmax(260px, 1fr)`; moves Fleet filters and Resilience scenarios to 2-column grids.
-- `1023px`: Switches interior grids and homepage asymmetric layouts toward compact stacking.
-- `960px`: Stacks policy round-trip headings and shifts step/field strips to 2 columns.
-- `900px`: Adds vertical separation between stacked section eyebrows and display headlines.
-- `760px`: Collapses `.simulator-grid` to 1 column, shifts `.simulator-stage` to `4 / 3` aspect ratio, moves `.scenario-quick` to a 2x2 connected grid, and stacks homepage columns.
-- `680px`: Stacks `.site-header` into two rows (wordmark above a single-row 5-link nav sized to fit 390px cleanly at `342/342px` with zero clip; narrower widths scroll horizontally with scroll-driven edge fade).
+- `1050px`: Compresses `.simulator-grid` to `minmax(0, 1.6fr) minmax(260px, 1fr)`, gives the guided tour's buttons a row of their own, and moves Fleet filters and Resilience scenarios to 2-column grids.
+- `1023px`: Drops the hero's interlock drawing, which no longer fits beside the headline.
+- `960px`: Stacks the fault replay's details above its console and shifts policy round-trip step/field strips to 2 columns.
+- `900px`: Sets the architecture and principle grids in 2 columns and the continuity figures in 3.
+- `760px`: Collapses `.simulator-grid` to 1 column, shifts `.simulator-stage` to `4 / 3` aspect ratio, moves `.scenario-quick` to a 2x2 connected grid, and stacks the two-column layouts of the homepage, contact and policy pages.
+- `680px`: Stacks `.site-header` into two rows (wordmark above a single-row 5-link nav that runs to the right screen edge, so all five links fit a 390px phone; narrower widths scroll horizontally with scroll-driven edge fade).
 - `560px`: Full-width policy round-trip controls and 1-column round-trip field stacks.
 - `420px`: Compact control padding and 1-column resilience event list.
 - `360px`: Single-column Fleet filter stack.
 
-**Container queries:** `.simulator-stage` uses `@container stage` to adapt its overlaid HUD legend: keyboard shortcuts appear at `min-width: 880px`, legend wraps cleanly at `max-width: 700px`, and hides at `max-width: 419px` where the scene caption carries the key.
+**Container queries:** `.simulator-stage` uses `@container stage` to adapt its overlays: the scene's keys appear from `min-width: 640px`, only while the canvas has focus and the pointer can hover; the legend turns compact at `max-width: 700px` and hides at `max-width: 419px`, where `.scene-column` (`@container scene`) moves the same key into the caption below.
 
 ## Elevation & Depth
 
-Bounder is **flat and hairline-ruled by default**. Spatial hierarchy comes from surface polarity shifts (Mineral Paper vs. Deep Charcoal Olive), 1px structural rules, and tonal layering (`--paper-card` on light; `--surface-dark-2` and `--surface-dark-3` on dark). Subtle structural framing shadows appear only around primary standalone artifacts (the 3D stage, explainer film, guided-tour banner, and dark evidence console) or as restrained hover elevation on primary buttons and focused skip links. Inside the 3D scene, depth uses a single vertex-coloured atmospheric sky dome and a single instanced soft contact-AO shadow layer so both Standard and Low-Power/shadowless WebGL modes stay visually grounded.
+Bounder is **flat and hairline-ruled by default**. Spatial hierarchy comes from surface polarity shifts (Mineral Paper vs. Deep Charcoal Olive), 1px structural rules, and tonal layering (`--paper-card` on light; `--surface-dark-2` and `--surface-dark-3` on dark). Subtle structural framing shadows appear only around primary standalone artifacts (the 3D stage, explainer film, guided-tour banner, and dark evidence console) or as restrained hover elevation on primary buttons and focused skip links. Inside the 3D scene, depth uses a single vertex-coloured atmospheric sky dome and a single instanced soft contact-AO shadow layer so both Standard and Low-Power/shadowless WebGL modes stay visually grounded. The dome travels with the camera, and its horizon is the colour of the fog that the countryside fades into.
 
 ### Shadow Vocabulary
-- **Artifact Frame** (`box-shadow: 0 24px 60px -22px rgba(17, 19, 15, 0.32), 0 4px 16px -4px rgba(17, 19, 15, 0.14)`): Frames primary media artifacts (`.explainer-film` and `.simulator-stage`) as physical instruments on the page.
+- **Artifact Frame** (`box-shadow: 0 24px 60px -22px rgba(17, 19, 15, 0.32), 0 4px 16px -4px rgba(17, 19, 15, 0.14)`): Frames the explainer film as a physical instrument on the page. The 3D stage carries a tighter version (`0 20px 48px -24px`), and the homepage's simulator frame a deeper one (`0 32px 72px -28px`) on its dark ground.
 - **Evidence Console** (`box-shadow: 0 22px 52px -28px rgba(17, 19, 15, 0.45)`): Grounds the dark `.evidence-tools` drawer stack below the light simulator workbench.
 - **Guided Tour Banner** (`box-shadow: 0 14px 32px -22px rgba(17, 19, 15, 0.28)`): Gently lifts the active lime-tinted `.operator-tour` bar above the workbench grid.
 - **Primary Button Hover** (`box-shadow: 0 10px 28px -10px rgba(168, 203, 103, 0.45)`): Subtle luminous lift on hover-capable pointers for `.button-primary`.
@@ -251,7 +251,7 @@ Every structural element in Bounder is **strictly zero-radius (`0px`)**: buttons
 - **1px hairline borders** (`--line`, `--line-strong`, `--line-light`) that collapse adjacent edges into seamless grids (e.g., `.scenario-quick` connected rail, `.continuity-metrics` dashed dividers).
 - **2px to 4px directional top bars** that announce status without colour-washing a whole card (2px Oxide Red on `.status-block`, 3px outcome-coded top rule on `.decision-panel`, 3px inset Lime Signal top bar on selected `.scenario-button`, 4px top bar on `.form-notice`).
 - **Survey grid texture** (`72px × 72px` faint Lime Signal hairlines masked into dark sections `.hero-grid`, `.section-dark`, `.cta`, and `.error-page`) echoing calibrated cartographic boundaries.
-- **Two deliberate micro-exceptions:** `2px` radius on keyboard keycaps (`.stage-legend kbd`) for tactile key recognition, and `999px` pill geometry strictly on live/recorded feed status badges (`.continuity-state`) so transient telemetry separates visually from permanent structural controls.
+- **Two deliberate micro-exceptions:** `2px` radius on keyboard keycaps (`.stage-keys kbd`) for tactile key recognition, and `999px` pill geometry strictly on live/recorded feed status badges (`.continuity-state`) so transient telemetry separates visually from permanent structural controls.
 
 ## Components
 
@@ -282,16 +282,16 @@ Every structural element in Bounder is **strictly zero-radius (`0px`)**: buttons
 
 ### Navigation
 - **Desktop Header:** Full-measure bar (`1180px` on editorial pages, `1440px` on simulator) pairing the masked SVG wordmark (`assets/bounder-wordmark.svg`) with five uppercase monospace links (`0.73rem`, `0.06em` tracking, `1.75rem` gap). Hover draws a `1px` Lime Signal bottom rule left-to-right; `[aria-current="page"]` holds the active rule and colour.
-- **Mobile (`<= 680px`):** Stacks wordmark above a single-row `44px`-tall nav bar (`0.61rem`, `0.02em` tracking, `0.55rem` gap) so all five links fit cleanly inside 390px without clipping; narrower viewports scroll horizontally with scroll-driven edge fade.
+- **Mobile (`<= 680px`):** Stacks wordmark above a single-row `44px`-tall nav bar (`0.6875rem`, `0.02em` tracking, `0.55rem` gap) that runs to the right screen edge, so all five links fit a 390px phone without clipping; narrower viewports scroll horizontally with scroll-driven edge fade.
 
 ### Decision Receipt Panel
-The workbench's primary instrument card (`.decision-panel`): translucent Paper Card surface, 1px hairline border, and a 3px top bar dynamically coded via `:has(.decision-outcome[data-outcome=...])` (Held Crimson for held, Cleared Forest for allowed, Deep Charcoal Olive while loading). Houses the uppercase `DECISION RECEIPT` eyebrow, oversized condensed verdict headline, monospace code chip, plain-language reason, recessed `RECORDED ADAPTER RESPONSE` box, and a full-width Lime Signal `INSPECT RECEIPT EVIDENCE +` disclosure toggle revealing the evaluated rule stack and signed receipt fields.
+The workbench's primary instrument card (`.decision-panel`): translucent Paper Card surface, 1px hairline border, and a 3px top bar dynamically coded via `:has(.decision-outcome[data-outcome=...])` (Held Crimson for held, Cleared Forest for allowed, Deep Charcoal Olive while loading). Houses the `Decision receipt` title, the line naming who recorded the decision, the oversized condensed verdict headline, monospace code chip, plain-language reason, recessed `Recorded adapter response` box, and a full-width Lime Signal `Inspect receipt evidence +` disclosure toggle revealing the evaluated rule stack and signed receipt fields.
 
 ### Evidence Console Disclosures
-Dark Deep Charcoal Olive (`#11130f`) accordion stack (`.evidence-tools`) beneath the workbench housing **Fleet evidence**, **Contract inspector**, and **Fault replay**. Each `<details>` header pairs a condensed display title and monospace subtitle with a square `1.75rem` `+ / −` button that inverts to solid Lime Signal when open, revealing tonal dark sub-panels (`#181b17`, `#20241e`), dark thin scrollbars, custom range scrubbers, and recessed JSON `<pre>` blocks.
+Dark Deep Charcoal Olive (`#11130f`) accordion stack (`.evidence-tools`) beneath the workbench housing **Fleet evidence**, **Contract inspector**, and **Fault replay**. Each `<details>` header sets a condensed display title, without a subtitle, beside a square `1.75rem` `+ / −` button that inverts to solid Lime Signal when open, revealing tonal dark sub-panels (`#181b17`, `#20241e`), dark thin scrollbars, custom range scrubbers, and recessed JSON `<pre>` blocks.
 
 ### 3D Simulator Stage & HUD
-Framed `16 / 9` (`4 / 3` below `760px`) interactive architectural maquette (`.simulator-stage`) with `Artifact Frame` shadow, dark frosted-glass status badge (`backdrop-filter: blur(10px)`), bottom key legend with Lime Signal keycaps, and a single-row camera/detail toolbar below. Switches seamlessly to a full-height white editorial text view (`.scene-explanation`) without nested scrolling when WebGL is absent or Text View is selected.
+Framed `16 / 9` (`4 / 3` below `760px`) interactive architectural maquette (`.simulator-stage`) with `Artifact Frame` shadow, dark frosted-glass status badge (`backdrop-filter: blur(10px)`), a bottom key legend only as wide as its entries, a chip of Lime Signal keycaps that appears while the canvas has focus, and a single-row camera/detail toolbar below. The guided-tour card opens directly above the stage, so a step and its scene share the window. In the scene, marker labels are square dark plates drawn at the stage's own pixel size on the side of the marker away from the aircraft. Switches seamlessly to a full-height white editorial text view (`.scene-explanation`) without nested scrolling when WebGL is absent or Text View is selected.
 
 ## Do's and Don'ts
 

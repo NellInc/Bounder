@@ -108,7 +108,7 @@
 
       <div class="hero-content">
         <h1 id="hero-title">Watch the<br>boundary hold.</h1>
-        <p class="hero-summary">Replay recorded interlock decisions in a simulated town: fifteen scenarios, a hundred simulated Guardians, and the signed evidence behind every outcome.</p>
+        <p class="hero-summary">Replay recorded interlock decisions in a simulated town: fifteen scenarios, a hundred simulated Guardians, and the evidence behind every outcome.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="#scenario-lab">Choose a scenario <span aria-hidden="true">↓</span></a>
           <a class="text-link" href="simulator.html?tour=1#scenario-lab">Take the guided tour <span aria-hidden="true">→</span></a>
@@ -120,13 +120,20 @@
       <div class="workbench-heading">
         <div>
           <h2 id="workbench-title">Choose a scenario</h2>
-          <p class="workbench-summary">Start with a cleared route, then explore a protective limit.</p>
         </div>
         <div class="workbench-actions">
           <button class="sim-control sim-tour" type="button" data-action="tour" aria-expanded="false" disabled>Guided tour</button>
           <button class="sim-control sim-fleet" type="button" data-action="fleet" aria-pressed="false" disabled>Fleet view</button>
           <button class="sim-control sim-play" type="button" data-action="play" disabled>Play simulation</button>
         </div>
+      </div>
+
+      <div class="scenario-controls" role="group" aria-label="Choose a simulation scenario">
+        <div class="scenario-quick"><button class="scenario-button" type="button" data-scenario="safe" aria-pressed="false" disabled>Cleared route</button>
+<button class="scenario-button" type="button" data-scenario="civilian" aria-pressed="false" disabled>Civilian buffer</button>
+<button class="scenario-button" type="button" data-scenario="weather" aria-pressed="false" disabled>Weather limit</button>
+<button class="scenario-button" type="button" data-scenario="replay" aria-pressed="false" disabled>Policy replay</button></div>
+        <details class="scenario-more"><summary>More scenarios</summary><fieldset><legend>People</legend><div class="scenario-group"><button class="scenario-button" type="button" data-scenario="friendly" aria-pressed="false" disabled>Team separation</button><button class="scenario-button" type="button" data-scenario="protected" aria-pressed="false" disabled>Protected site</button><button class="scenario-button" type="button" data-scenario="humanitarian" aria-pressed="false" disabled>Humanitarian corridor</button><button class="scenario-button" type="button" data-scenario="surrender" aria-pressed="false" disabled>Surrender signalled</button><button class="scenario-button" type="button" data-scenario="incapacitated" aria-pressed="false" disabled>Incapacitated person</button><button class="scenario-button" type="button" data-scenario="identification" aria-pressed="false" disabled>Identity check</button><button class="scenario-button" type="button" data-scenario="proportionality" aria-pressed="false" disabled>Consequence check</button><button class="scenario-button" type="button" data-scenario="human_authorization" aria-pressed="false" disabled>Human authorisation</button></div></fieldset><fieldset><legend>Operating limits</legend><div class="scenario-group"><button class="scenario-button" type="button" data-scenario="altitude" aria-pressed="false" disabled>Altitude ceiling</button><button class="scenario-button" type="button" data-scenario="window" aria-pressed="false" disabled>Operating window</button><button class="scenario-button" type="button" data-scenario="link" aria-pressed="false" disabled>Lost link</button></div></fieldset></details>
       </div>
 
       <section class="operator-tour" data-operator-tour hidden aria-labelledby="operator-tour-title">
@@ -148,14 +155,6 @@
         </div>
       </section>
 
-      <div class="scenario-controls" role="group" aria-label="Choose a simulation scenario">
-        <div class="scenario-quick"><button class="scenario-button" type="button" data-scenario="safe" aria-pressed="false" disabled>Cleared route</button>
-<button class="scenario-button" type="button" data-scenario="civilian" aria-pressed="false" disabled>Civilian buffer</button>
-<button class="scenario-button" type="button" data-scenario="weather" aria-pressed="false" disabled>Weather limit</button>
-<button class="scenario-button" type="button" data-scenario="replay" aria-pressed="false" disabled>Policy replay</button></div>
-        <details class="scenario-more"><summary>More scenarios · people and operating limits</summary><fieldset><legend>People</legend><div class="scenario-group"><button class="scenario-button" type="button" data-scenario="friendly" aria-pressed="false" disabled>Team separation</button><button class="scenario-button" type="button" data-scenario="protected" aria-pressed="false" disabled>Protected site</button><button class="scenario-button" type="button" data-scenario="humanitarian" aria-pressed="false" disabled>Humanitarian corridor</button><button class="scenario-button" type="button" data-scenario="surrender" aria-pressed="false" disabled>Surrender signalled</button><button class="scenario-button" type="button" data-scenario="incapacitated" aria-pressed="false" disabled>Incapacitated person</button><button class="scenario-button" type="button" data-scenario="identification" aria-pressed="false" disabled>Identity check</button><button class="scenario-button" type="button" data-scenario="proportionality" aria-pressed="false" disabled>Consequence check</button><button class="scenario-button" type="button" data-scenario="human_authorization" aria-pressed="false" disabled>Human authorisation</button></div></fieldset><fieldset><legend>Operating limits</legend><div class="scenario-group"><button class="scenario-button" type="button" data-scenario="altitude" aria-pressed="false" disabled>Altitude ceiling</button><button class="scenario-button" type="button" data-scenario="window" aria-pressed="false" disabled>Operating window</button><button class="scenario-button" type="button" data-scenario="link" aria-pressed="false" disabled>Lost link</button></div></fieldset></details>
-      </div>
-
       <div class="simulator-grid" id="scenario-workspace">
         <div class="scene-column">
         <div class="simulator-stage">
@@ -173,11 +172,11 @@
             <span><i class="legend-route"></i>Route projection</span>
             <span><i class="legend-boundary"></i>Protection boundary</span>
             <span><i class="legend-bounder"></i>Bounder envelope</span>
-            <span class="legend-explore"><kbd>WASD</kbd> move <kbd>Q/E</kbd> altitude <kbd>+/−</kbd> zoom · drag orbit</span>
           </div>
+          <div class="stage-keys" aria-hidden="true"><kbd>WASD</kbd> move <kbd>Q/E</kbd> altitude <kbd>+/−</kbd> zoom</div>
           <p class="visually-hidden" id="simulator-navigation-help">Focus the scene, then use W, A, S, and D to move. Use Q to descend and E to climb. Use plus and minus to zoom. Drag to orbit the camera; once the scene is focused, the mouse wheel also zooms.</p>
           <p class="webgl-fallback">The 3D scene could not start. The decision panel remains available.</p>
-          <noscript><p class="webgl-fallback noscript-fallback">The simulator needs JavaScript. The recorded evidence remains available as JSON: <a href="data/bounder-receipts.v1.json" target="_blank" rel="noopener noreferrer">decision receipts</a>, <a href="data/bounder-staging-pilot.v1.json" target="_blank" rel="noopener noreferrer">100-Guardian pilot</a> and <a href="data/bounder-fleet-evidence.v1.json" target="_blank" rel="noopener noreferrer">resilience evidence</a>.</p></noscript>
+          <noscript><p class="webgl-fallback noscript-fallback">The simulator needs JavaScript. The recorded evidence remains available as JSON: <a href="data/bounder-receipts.v1.json" target="_blank" rel="noopener noreferrer">decision receipts <span aria-hidden="true">↗</span></a>, <a href="data/bounder-staging-pilot.v1.json" target="_blank" rel="noopener noreferrer">100-Guardian pilot <span aria-hidden="true">↗</span></a> and <a href="data/bounder-fleet-evidence.v1.json" target="_blank" rel="noopener noreferrer">resilience evidence <span aria-hidden="true">↗</span></a>.</p></noscript>
         </div>
 
         <div class="scene-toolbar" role="group" aria-label="Scene view">
@@ -187,7 +186,7 @@
           <button type="button" data-explanation aria-pressed="false">Text view</button>
           <label>Detail <select data-render-quality aria-label="Scene detail"><option value="standard">Standard</option><option value="low">Low power</option></select></label>
         </div>
-        <p class="scene-caption">Dashed line: illustrative route. Coloured boundary: selected protection. The receipt supplies the outcome.</p>
+        <p class="scene-caption"><span data-scene-key>Dashed line: route. Coloured boundary: selected protection. </span>The scene is illustrative; the receipt supplies the outcome.</p>
         <p class="visually-hidden" aria-live="polite" data-scene-announcer></p>
         </div>
         <aside class="decision-panel" aria-labelledby="decision-title">
@@ -196,7 +195,7 @@
             <span class="receipt-source">Loading recorded interlock receipt</span>
             <strong class="decision-outcome">Pending</strong>
             <code class="decision-code">evidence_pending</code>
-            <p class="decision-reason">Waiting for signed evidence before enabling the simulator.</p>
+            <p class="decision-reason">Waiting for recorded evidence before enabling the simulator.</p>
           </div>
 
           <div class="actuation-state">
@@ -239,11 +238,10 @@
         </aside>
       </div>
       <div class="evidence-tools">
-      <details class="evidence-disclosure" id="fleet-evidence"><summary><strong>Fleet evidence</strong><span>Inspect recorded Guardians</span></summary>
+      <details class="evidence-disclosure" id="fleet-evidence"><summary><strong>Fleet evidence</strong></summary>
 <section class="fleet-control-panel" aria-labelledby="fleet-control-title">
         <div>
           <h3 id="fleet-control-title" class="visually-hidden">Recorded Creed Space Fleet evidence</h3>
-          <strong>One Creed Space Fleet protective rule, recorded as locally enforced by every Guardian.</strong>
           <small class="fleet-source" data-fleet-source>Loading software pilot evidence</small>
         </div>
         <dl class="fleet-metrics">
@@ -253,26 +251,25 @@
           <div><dt>Evidence</dt><dd data-fleet="evidence">Loading</dd></div>
         </dl>
         <div class="fleet-filters">
-          <label>Find a Guardian<input type="search" data-fleet-search aria-describedby="fleet-result-count" placeholder="Device, scenario or reason"></label>
+          <label>Find a Guardian<input type="search" data-fleet-search aria-describedby="fleet-result-count"></label>
           <label>Platform<select data-fleet-platform aria-label="Platform"><option value="all">All platforms</option></select></label>
           <label>Outcome<select data-fleet-outcome aria-label="Outcome"><option value="all">All outcomes</option><option value="allowed">Allowed request</option><option value="held">Protective hold</option></select></label>
           <button class="fleet-reset" type="button" data-fleet-reset disabled>Clear filters</button>
         </div>
         <p id="fleet-result-count" data-fleet-count role="status">Waiting for recorded evidence.</p>
-        <p class="fleet-reading-note">A protective hold can be the expected successful result. Expand a Guardian to read its full reason and evidence. Scenarios rotate across platform classes for test coverage, so any platform may show a request recorded as ‘intercept’. Every such request is held; none describes how a platform is meant to be used.</p>
+        <p class="fleet-reading-note">A protective hold can be the expected successful result. Scenarios rotate across platform classes for test coverage, so any platform may show a request recorded as ‘intercept’. Every such request is held; none describes how a platform is meant to be used.</p>
         <div class="fleet-nodes" data-fleet-nodes role="list" aria-label="Simulated Bounder Guardian outcomes"></div>
-        <p class="fleet-evidence-caveat">Checks: contracts, digests and signature format. Audit authentication requires the producer’s public keys.</p>
+        <p class="fleet-evidence-caveat">Checks: contracts, digests and signature format. The 100-Guardian pilot records carry no audit signatures, so only the resilience evidence has its signature format checked. Audit authentication requires the producer’s public keys.</p>
         <p class="fleet-contract-links evidence-links"><a href="data/bounder-staging-pilot.v1.json" target="_blank" rel="noopener noreferrer">100-Guardian pilot evidence <span aria-hidden="true">↗</span></a><a href="data/bounder-fleet-evidence.v1.json" target="_blank" rel="noopener noreferrer">Resilience evidence <span aria-hidden="true">↗</span></a><a href="schemas/bounder-resilience-evidence.v1.schema.json" target="_blank" rel="noopener noreferrer">Resilience schema <span aria-hidden="true">↗</span></a><a href="schemas/creedspace-bounder-envelope-v1.schema.json" target="_blank" rel="noopener noreferrer">Signed envelope schema <span aria-hidden="true">↗</span></a><a href="schemas/creedspace-bounder-policy-v1.schema.json" target="_blank" rel="noopener noreferrer">Policy schema <span aria-hidden="true">↗</span></a><a href="schemas/creedspace-bounder-checkpoint-v1.schema.json" target="_blank" rel="noopener noreferrer">Checkpoint schema <span aria-hidden="true">↗</span></a></p>
       </section>
 </details>
 
-      <details class="evidence-disclosure" id="contract-inspector"><summary><strong>Contract inspector</strong><span>Verify signed bytes locally</span></summary>
+      <details class="evidence-disclosure" id="contract-inspector"><summary><strong>Contract inspector</strong></summary>
 <section class="policy-roundtrip" data-policy-roundtrip aria-labelledby="policy-roundtrip-title">
         <div class="policy-roundtrip-heading">
           <div>
             <h3 id="policy-roundtrip-title" class="visually-hidden">Policy round trip</h3>
-            <strong>Verify signed Fleet authority before it reaches motion.</strong>
-            <p>The published example is historical: its signature can verify while its expired policy remains held. Load that vector or inspect compatible JSON. Bounder verifies the exact Ed25519-signed payload bytes, validates the device policy, and links the policy profile to a recorded interlock receipt from the Go engine. The selected file stays in this browser.</p>
+            <p>The published example is historical: its signature can verify while its expired policy remains held. Bounder verifies the exact Ed25519-signed payload bytes, validates the device policy, and links the policy profile to a recorded interlock receipt from the Go engine. The selected file stays in this browser.</p>
           </div>
           <div class="policy-roundtrip-actions">
             <button type="button" data-policy-action="sample">Verify published example</button>
@@ -306,22 +303,20 @@
       </section>
 </details>
 
-      <details class="evidence-disclosure" id="fault-replay"><summary><strong>Fault replay</strong><span>Explore recorded failure timelines</span></summary>
+      <details class="evidence-disclosure" id="fault-replay"><summary><strong>Fault replay</strong></summary>
 <section class="resilience-lab" aria-labelledby="resilience-title" hidden>
         <div class="resilience-heading">
           <div>
             <h3 id="resilience-title" class="visually-hidden">Fleet resilience laboratory</h3>
-            <strong>Break something on purpose. Replay how each recorded boundary held.</strong>
-            <p>The local laboratory streams contract-checked Fleet events. The public demonstrator replays the same deterministic evidence when no laboratory endpoint is present. Audit signatures remain recorded rather than authenticated because this fixture includes no audit public key. METTLE, named in some scenarios, is the assurance-evidence tier a signed policy can require.</p>
+            <p>Each timeline replays recorded, deterministic evidence; a local laboratory, when one is configured, streams contract-checked events instead. Audit signatures are recorded rather than authenticated, because this fixture includes no audit public key. METTLE, named in some scenarios, is the assurance-evidence tier a signed policy can require.</p>
           </div>
           <a class="resilience-download" href="data/bounder-fleet-evidence.v1.json" download>Download evidence</a>
         </div>
         <div class="resilience-scenarios" data-resilience-scenarios role="group" aria-label="Choose a resilience scenario"></div>
         <div class="resilience-console">
           <div class="resilience-detail">
-            <span>Selected fault</span>
             <strong data-resilience="name">Choose a scenario</strong>
-            <p data-resilience="fault">The fault description will appear here.</p>
+            <p data-resilience="fault"></p>
             <dl>
               <div><dt>Device</dt><dd data-resilience="device">None</dd></div>
               <div><dt>Expected</dt><dd data-resilience="expected">None</dd></div>
@@ -351,10 +346,10 @@
               <button type="button" data-resilience-action="pause" disabled>Pause</button>
               <button type="button" data-resilience-action="step" disabled>Step</button>
               <button type="button" data-resilience-action="reset" disabled>Reset</button>
-              <span data-resilience="transport" aria-live="polite">Ready</span>
+              <span data-resilience="transport">Ready</span>
             </div>
             <div class="resilience-scrubber">
-              <span><label for="resilience-time">Event time</label> <output for="resilience-time" data-resilience="time">0.00 s</output></span>
+              <span><label for="resilience-time">Event time</label> <output for="resilience-time" aria-live="off" data-resilience="time">0.00 s</output></span>
               <input id="resilience-time" type="range" min="0" max="2100" step="50" value="0" data-resilience-scrubber aria-valuetext="0.00 seconds, ready" disabled>
             </div>
             <ol class="resilience-events" data-resilience-events aria-label="Scenario event timeline"></ol>
@@ -391,7 +386,6 @@
 
   <footer class="site-footer">
     <a class="wordmark" href="./" aria-label="Bounder home"><span class="brand-lockup" aria-hidden="true"></span></a>
-    <p>Trust at the point of action.</p>
     <nav class="secondary-nav" aria-label="Footer navigation">
       <a href="terms.html">Terms</a>
       <a href="privacy.html">Privacy</a>

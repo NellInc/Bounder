@@ -8,8 +8,9 @@ import {
   renderContinuityProof as renderContinuityProofCard,
   renderResilienceTimeline as renderResilienceTimelineList
 } from "../ui/resilience-view.js";
+import { disableKeepingFocus, focusWithoutScroll } from "../ui/focus.js";
 import { asSentence } from "../ui/text.js";
-import { glossAdapterOutput, glossReason, outcomeHeadline, stageBadge } from "../ui/receipt-copy.js";
+import { glossAdapterOutput, glossReason, outcomeHeadline, receiptSourceLabel, stageBadge } from "../ui/receipt-copy.js";
 import { loadPilotEvidence } from "../staging-feed.js";
 import { SIMULATOR_SCENARIOS, validateReceiptBundle } from "../runtime/receipts/contracts.js";
 import {
@@ -58,6 +59,7 @@ const resilienceFields = Object.fromEntries([...root.querySelectorAll("[data-res
 const resilienceScrubber = root.querySelector("[data-resilience-scrubber]");
 const resilienceActions = Object.fromEntries([...root.querySelectorAll("[data-resilience-action]")].map((element) => [element.dataset.resilienceAction, element]));
 const continuityProof = root.querySelector("[data-continuity-proof]");
+const sceneAnnouncer = root.querySelector("[data-scene-announcer]");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const initialParameters = new URLSearchParams(window.location.search);
 
@@ -125,7 +127,17 @@ try {
 }
 
 const startingQualityReason = softwareRenderer(renderer.getContext()) ? 'software-renderer' : constrainedDevice ? 'constrained-device' : '';
-renderer.setPixelRatio(startingQualityReason ? 1 : Math.min(window.devicePixelRatio, 1.5));
+// Standard follows the screen's own density up to 2. Low power is a budget of about half a
+// million pixels, not a fixed density: one pixel per CSS pixel on a desktop stage, and still
+// sharp on a phone, whose whole stage is a fraction of that size. A software rasteriser pays for
+// every pixel on the main thread, so it never draws above 1.
+const LOW_POWER_PIXELS = 512_000;
+let lowPower = Boolean(startingQualityReason);
+const pixelRatioFor = (width, height) => {
+  if (!lowPower) return Math.min(window.devicePixelRatio, 2);
+  const affordable = startingQualityReason === 'software-renderer' ? 1 : Math.sqrt(LOW_POWER_PIXELS / (width * height));
+  return Math.min(window.devicePixelRatio, 2, Math.max(1, affordable));
+};
 renderer.shadowMap.enabled = !startingQualityReason;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -209,14 +221,6 @@ const syncNavigationState = () => {
 };
 syncNavigationState();
 
-const focusWithoutScroll = (element) => {
-  try {
-    element.focus({ preventScroll: true });
-  } catch (error) {
-    console.warn("Bounder could not move keyboard focus", error);
-  }
-};
-
 const releaseNavigationKeys = () => {
   pressedNavigationKeys.clear();
   syncNavigationState();
@@ -231,13 +235,6 @@ const zoomCamera = (factor) => {
   camera.position.copy(controls.target).add(cameraOffset);
   controls.update();
   scheduleAnimation();
-};
-
-// Before a control disables itself, move keyboard focus to a sensible neighbour so focus never
-// falls back to the document body.
-const disableKeepingFocus = (control, fallback) => {
-  if (document.activeElement === control && fallback && !fallback.disabled) focusWithoutScroll(fallback);
-  control.disabled = true;
 };
 
 const handleCanvasPointerDown = () => focusWithoutScroll(canvas);
@@ -328,7 +325,9 @@ const {
   updateSkyDome,
   lampGlow,
   lampHaloMaterial,
+  lampPoolMaterial,
   buildingWindowMaterial,
+  paintedWindowGlow,
   fairCloudMaterial,
   civilianBoundary,
   friendlyBoundary,
@@ -337,7 +336,8 @@ const {
   roeMarkers,
   roeColours,
   worldLabels,
-  redrawWorldLabels,
+  drawWorldLabels,
+  placeWorldLabels,
   altitudeCeiling,
   weatherGroup,
   weatherClouds,
@@ -425,6 +425,8 @@ const operatorTourSteps = Object.freeze([
 ]);
 
 const expectedScenarioIDs = SIMULATOR_SCENARIOS;
+const requestedScenario = initialParameters.get("scenario");
+const startingScenario = expectedScenarioIDs.includes(requestedScenario) ? requestedScenario : "safe";
 let receiptBundle;
 let receiptsByScenario = new Map();
 let fleetEvidence;
@@ -586,7 +588,7 @@ const resetResilience = () => {
     receiptFields.subject.textContent = displayDeviceID(selectedResilience.affected_device);
     receiptFields.sequence.textContent = String(first.policy_sequence || 0);
     receiptFields.evidence.textContent = selectedResilience.proof;
-    receiptFields.evaluated.textContent = "Ready to stream";
+    receiptFields.evaluated.textContent = "Ready to replay";
     receiptFields.hash.textContent = "See signed Fleet evidence bundle";
     receiptFields.reason.textContent = selectedResilience.fault;
     receiptFields.adapter.textContent = selectedResilience.safe_response;
@@ -607,7 +609,11 @@ const playResilienceLocally = () => {
     resilienceTimers.push(window.setTimeout(() => {
       if (generation !== resilienceTransportGeneration || selectedResilience?.id !== scenarioID) return;
       applyResilienceEvent(event);
-      if (index === selectedResilience.events.length - 1) disableKeepingFocus(resilienceActions.pause, resilienceActions.run);
+      if (index === selectedResilience.events.length - 1) {
+        // Nothing is pending any more, so hiding the page must not relabel a finished replay.
+        resilienceTimers = [];
+        disableKeepingFocus(resilienceActions.pause, resilienceActions.run);
+      }
     }, Math.max(0, event.at_ms - origin)));
   });
   resilienceActions.pause.disabled = pending === 0;
@@ -717,7 +723,6 @@ const selectResilienceScenario = (id) => {
   selectScenario(resilienceRoute[id], { revealButton: false });
   resilienceMode = true;
   setPlaying(false);
-  playButton.disabled = true;
   for (const button of root.querySelectorAll("[data-scenario]")) {
     button.setAttribute("aria-pressed", "false");
   }
@@ -732,6 +737,8 @@ const selectResilienceScenario = (id) => {
   resilienceFields.response.textContent = scenario.safe_response;
   resilienceFields.proof.textContent = scenario.proof;
   resilienceScrubber.max = String(scenario.events[scenario.events.length - 1].at_ms);
+  setResilienceControlsEnabled(true);
+  disableKeepingFocus(playButton, resilienceActions.run);
   resetResilience();
 };
 
@@ -786,7 +793,7 @@ const loadFleetEvidence = async () => {
   } catch (error) {
     fleetEvidence = resilienceEvidence;
     fleetGuardianAliases = new Map(resilienceEvidence.devices.map((device) => [device.device_id, device.device_id]));
-    fleetSource.textContent = "Recorded Fleet laboratory · 100-device pilot unavailable";
+    fleetSource.textContent = "Recorded Fleet laboratory · 100-Guardian pilot unavailable";
     fleetSource.dataset.source = "fallback";
     console.warn("Bounder staging pilot evidence unavailable", error);
   }
@@ -829,7 +836,7 @@ const setRuleState = (failedRule, triggered) => {
 };
 
 const renderReceiptMetadata = (receipt) => {
-  receiptSource.textContent = receipt.decision_source === receiptBundle.engine ? "Recorded interlock receipt (Go engine)" : "Recorded adapter receipt after Go engine verification";
+  receiptSource.textContent = receiptSourceLabel(receipt, receiptBundle.engine);
   // The recorded producer text, verbatim; the panel above shows its plain-English reading.
   receiptFields.reason.textContent = receipt.reason;
   receiptFields.adapter.textContent = receipt.adapter.output;
@@ -913,16 +920,17 @@ const setEnvelopeHeld = (held) => {
 // Lighting grades. Weather shows wind with clear air (the receipt records 8 km visibility);
 // the operating window is dusk outside the authorised time window: a low, warm western sun
 // with long shadows, a cooler sky fill, lit windows and street lamps, not a uniform darkening.
+// The background is also the fog and the sky's horizon, so the three always meet.
 const atmospheres = Object.freeze({
-  clear: { background: "#b9d7df", skyZenith: "#79b0ce", skyHorizon: "#d6e9ee", fogNear: 28, fogFar: 62, sun: 3.1, sunColour: "#fff1cf", sunPosition: [-10, 18, 12], hemisphere: 2.15, sky: "#e9f7ff", groundLight: "#5b6749", clouds: "#f7fbfa", cloudOpacity: 0.88, fairClouds: true, lamps: 1.1, lampHalo: 0.1, windowGlow: "#49747e", windowGlowIntensity: 0.18 },
-  weather: { background: "#a6b5b9", skyZenith: "#77888f", skyHorizon: "#b8c4c7", fogNear: 26, fogFar: 62, sun: 1.8, sunColour: "#f4f1e8", sunPosition: [-10, 18, 12], hemisphere: 1.75, sky: "#d7e1e4", groundLight: "#56614a", clouds: "#f7fbfa", cloudOpacity: 0.88, fairClouds: false, lamps: 1.1, lampHalo: 0.14, windowGlow: "#49747e", windowGlowIntensity: 0.18 },
-  window: { background: "#989ac2", skyZenith: "#4c547d", skyHorizon: "#d4a69c", fogNear: 26, fogFar: 64, sun: 1.9, sunColour: "#ffb27a", sunPosition: [-15, 10, 14], hemisphere: 2.6, sky: "#aab4e0", groundLight: "#4f5a60", clouds: "#e9b7a4", cloudOpacity: 0.85, fairClouds: true, lamps: 4.2, lampHalo: 0.85, windowGlow: "#ffc46b", windowGlowIntensity: 1.35 }
+  clear: { background: "#b9d7df", skyZenith: "#79b0ce", fogNear: 28, fogFar: 62, sun: 3.1, sunColour: "#fff1cf", sunPosition: [-10, 18, 12], hemisphere: 2.15, sky: "#e9f7ff", groundLight: "#5b6749", clouds: "#f7fbfa", cloudOpacity: 0.88, fairClouds: true, lamps: 1.1, lampHalo: 0.1, windowGlow: "#49747e", windowGlowIntensity: 0.18 },
+  weather: { background: "#a6b5b9", skyZenith: "#77888f", fogNear: 26, fogFar: 62, sun: 1.8, sunColour: "#f4f1e8", sunPosition: [-10, 18, 12], hemisphere: 1.75, sky: "#d7e1e4", groundLight: "#56614a", clouds: "#f7fbfa", cloudOpacity: 0.88, fairClouds: false, lamps: 1.1, lampHalo: 0.14, windowGlow: "#49747e", windowGlowIntensity: 0.18 },
+  window: { background: "#989ac2", skyZenith: "#4c547d", fogNear: 26, fogFar: 64, sun: 1.9, sunColour: "#ffb27a", sunPosition: [-15, 10, 14], hemisphere: 2.6, sky: "#aab4e0", groundLight: "#4f5a60", clouds: "#e9b7a4", cloudOpacity: 0.85, fairClouds: true, lamps: 4.2, lampHalo: 0.85, lampPool: 0.42, windowGlow: "#ffc46b", windowGlowIntensity: 1.35, windowsLit: true }
 });
 const applyAtmosphere = (name) => {
   const grade = atmospheres[name] ?? atmospheres.clear;
   scene.background.set(grade.background);
   if (rendererOperational) renderer.setClearColor(scene.background, 1);
-  updateSkyDome(grade.skyZenith, grade.skyHorizon);
+  updateSkyDome(grade.skyZenith, grade.background);
   scene.fog.color.copy(scene.background);
   scene.fog.near = grade.fogNear;
   scene.fog.far = grade.fogFar;
@@ -937,8 +945,11 @@ const applyAtmosphere = (name) => {
   ambientClouds.visible = grade.fairClouds;
   lampGlow.emissiveIntensity = grade.lamps;
   lampHaloMaterial.opacity = grade.lampHalo;
+  lampPoolMaterial.opacity = grade.lampPool ?? 0;
+  lampPoolMaterial.visible = Boolean(grade.lampPool);
   buildingWindowMaterial.emissive.set(grade.windowGlow);
   buildingWindowMaterial.emissiveIntensity = grade.windowGlowIntensity;
+  paintedWindowGlow.value.set(grade.windowGlow).multiplyScalar(grade.windowsLit ? grade.windowGlowIntensity : 0);
 };
 
 // Camera framing. Every scenario except the town-wide cleared route frames its hold point and
@@ -978,6 +989,14 @@ const followedAnchor = new THREE.Vector3();
 const followDelta = new THREE.Vector3();
 const settleMinDistance = () => {
   controls.minDistance = followDrone ? FOCUS_MIN_DISTANCE : DEFAULT_MIN_DISTANCE;
+};
+// A drag or the wheel takes over from a scripted move. The limit settles at the distance already
+// reached, so the view neither jumps outwards nor keeps the glide's close-up allowance.
+const interruptCameraTween = () => {
+  if (!cameraTween) return;
+  cameraTween = undefined;
+  settleMinDistance();
+  controls.minDistance = Math.min(controls.minDistance, camera.position.distanceTo(controls.target));
 };
 const setFollowDrone = (enabled) => {
   followDrone = enabled;
@@ -1088,19 +1107,17 @@ const fleetLegend = (() => {
   swatch.style.background = "#dfe6dc";
   entry.append(swatch, document.createTextNode(""));
   entry.style.display = "none";
-  const explore = legend.querySelector(".legend-explore");
-  if (explore) explore.before(entry);
-  else legend.append(entry);
+  legend.append(entry);
   return entry;
 })();
-// Phones hide the legend, so the caption below the scene carries the count too while the Fleet
-// view is on, and returns to its own words when it is off.
-const sceneCaption = root.querySelector(".scene-caption");
-const sceneCaptionText = sceneCaption?.textContent ?? "";
+// A stage too narrow for the legend moves the key into the caption below it, so that key carries
+// the count too while the Fleet view is on, and returns to its own words when it is off.
+const sceneKey = root.querySelector("[data-scene-key]");
+const sceneKeyText = sceneKey?.textContent ?? "";
 const syncFleetLegend = () => {
   const recorded = fleetEvidence?.summary?.devices;
   const count = Number.isInteger(recorded) ? `${fleetDrones.length} of ${recorded} Guardians drawn` : "";
-  if (sceneCaption) sceneCaption.textContent = fleetMode && count ? `${sceneCaptionText} Fleet view: ${count}.` : sceneCaptionText;
+  if (sceneKey) sceneKey.textContent = fleetMode && count ? `${sceneKeyText}Fleet view: ${count}. ` : sceneKeyText;
   if (!fleetLegend) return;
   fleetLegend.style.display = fleetMode ? "" : "none";
   fleetLegend.lastChild.textContent = count || "Illustrative Guardians";
@@ -1138,15 +1155,10 @@ const showOperatorTourStep = (index) => {
   if (!rendererOperational) return;
   operatorTourIndex = Math.max(0, Math.min(index, operatorTourSteps.length - 1));
   const step = operatorTourSteps[operatorTourIndex];
-  if (step.resilience) root.querySelector("#fault-replay").open = true;
   if (step.fleet) root.querySelector("#fleet-evidence").open = true;
-  clearResilienceTransport();
   if (step.resilience) selectResilienceScenario(step.resilience);
   else {
-    resilienceMode = false;
-    selectedResilience = undefined;
-    markAffectedGuardians("");
-    playButton.disabled = false;
+    leaveResilienceMode();
     selectScenario(step.scenario, { revealButton: false });
   }
   setFleetMode(step.fleet);
@@ -1163,15 +1175,9 @@ const showOperatorTourStep = (index) => {
   syncOperatorTourURL(step);
 };
 
-// Where to scroll so the tour card sits at the top and the stage it describes follows below,
-// as far as that is possible without pushing the tour's own controls off screen.
-const tourScrollTarget = () => {
-  const base = operatorTour.getBoundingClientRect().top + window.scrollY - 16;
-  const stageOverflow = stage.getBoundingClientRect().bottom + window.scrollY - (base + window.innerHeight) + 12;
-  const actions = operatorTour.querySelector(".operator-tour-actions") ?? operatorTour;
-  const actionsRoom = actions.getBoundingClientRect().top + window.scrollY - base - 12;
-  return Math.max(0, base + Math.max(0, Math.min(stageOverflow, actionsRoom)));
-};
+// The tour card sits directly above the stage, so putting the card at the top of the window shows
+// the step and the scene it describes together, and never cuts into the step's own words.
+const tourScrollTarget = () => Math.max(0, operatorTour.getBoundingClientRect().top + window.scrollY - 16);
 
 // Stepping through the tour keeps the stage for the new step on screen with the tour controls.
 const keepTourStageInView = () => {
@@ -1343,9 +1349,14 @@ const update = (delta, elapsed) => {
 
 // Marker labels keep a constant on-screen height: the sprite scale is the fraction of the
 // stage height the label should fill, converted through the camera's vertical field of view.
-const layoutWorldLabels = (stageHeight) => {
-  const pixels = stageHeight < 320 ? 22 : 26;
-  const scaleY = 2 * (pixels / Math.max(stageHeight, 1)) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+// The text itself is redrawn only when its size in device pixels, or its font, has changed.
+let labelPixels = 0;
+const layoutWorldLabels = (stageHeight, { redraw = false } = {}) => {
+  const ratio = renderer.getPixelRatio();
+  const pixels = Math.round((stageHeight < 320 ? 22 : 26) * ratio);
+  if (redraw || pixels !== labelPixels) drawWorldLabels(pixels);
+  labelPixels = pixels;
+  const scaleY = 2 * (pixels / ratio / Math.max(stageHeight, 1)) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   for (const sprite of worldLabels) sprite.scale.set(scaleY * sprite.userData.aspect, scaleY, 1);
 };
 
@@ -1376,16 +1387,23 @@ const resize = () => {
   const width = stage.clientWidth;
   const height = stage.clientHeight;
   if (width <= 0 || height <= 0) return;
-  const size = `${width}x${height}@${renderer.getPixelRatio()}`;
+  const pixelRatio = pixelRatioFor(width, height);
+  if (pixelRatio !== renderer.getPixelRatio()) renderer.setPixelRatio(pixelRatio);
+  const size = `${width}x${height}@${pixelRatio}`;
   const sizeChanged = size !== appliedSize;
   if (sizeChanged) {
     renderer.setSize(width, height, false);
-    appliedSize = size;
+    // Nothing is drawn before start-up settles, so a size applied before then does not count as
+    // drawn: the first settled pass fills the buffer even while the stage is off screen, and the
+    // stage never scrolls into view empty.
+    appliedSize = bootstrapSettled ? size : "";
   }
   camera.aspect = width / height;
   updateViewOffset(width, height);
   camera.updateProjectionMatrix();
   layoutWorldLabels(height);
+  camera.updateMatrixWorld();
+  placeWorldLabels(camera);
   if (sizeChanged && bootstrapSettled) {
     try {
       renderer.render(scene, camera);
@@ -1434,6 +1452,8 @@ const animate = (time) => {
     updateCameraNavigation(delta);
     const tweening = stepCameraTween(time);
     const cameraChanged = controls.update();
+    camera.updateMatrixWorld();
+    placeWorldLabels(camera);
     // three.js resets renderer.info after its shadow pass; under audit, reset it here instead so
     // the recorded count includes the shadow-caster draws.
     if (sceneAuditRequested) renderer.info.reset();
@@ -1520,6 +1540,9 @@ const handleWebGLRuntimeFailure = ({ terminal = false } = {}) => {
       ? "The 3D view stopped. Recorded receipts remain available from the scenario buttons; reload the page to restart the scene."
       : "The 3D view was interrupted and will resume if the browser restores it. Recorded receipts remain available from the scenario buttons.";
   }
+  // The failure is this page's own, so no recorded receipt stays named as its source.
+  receiptSource.textContent = "3D view unavailable";
+  for (const field of Object.values(receiptFields)) field.textContent = "Unavailable";
   phaseElement.textContent = "Simulation paused";
   statusCode.textContent = "renderer_unavailable";
   outcomeElement.textContent = "Unavailable";
@@ -1558,17 +1581,26 @@ const recoverRenderer = () => {
   }
   if (resilienceMode && selectedResilience) selectResilienceScenario(selectedResilience.id);
   else if (currentReceipt) selectScenario(selectedScenario, { camera: "none" });
+  // The context can be lost before the first scenario is drawn; start where the page would have.
+  else if (receiptsReady) selectScenario(startingScenario, { camera: "cut" });
+  else if (bootstrapSettled) showReceiptLoadFailure();
+  if (requestedViewPending) openRequestedView();
   lastTime = 0;
   resize();
   scheduleAnimation();
 };
 
+// Fault replay is open while a fault drives the scene, so handing the scene to a scenario closes
+// it rather than leaving a fault's details and controls beside a scene they no longer describe.
 const leaveResilienceMode = () => {
+  const faultWasShown = resilienceMode;
   clearResilienceTransport();
   resilienceMode = false;
   selectedResilience = undefined;
   markAffectedGuardians("");
   for (const button of resilienceScenarios.querySelectorAll("button")) button.setAttribute("aria-pressed", "false");
+  setResilienceControlsEnabled(Boolean(fleetEvidence));
+  if (faultWasShown) root.querySelector("#fault-replay").open = false;
   playButton.disabled = !rendererOperational;
 };
 
@@ -1640,6 +1672,9 @@ resilienceActions.run.addEventListener("click", runResilience);
 resilienceActions.pause.addEventListener("click", () => {
   clearResilienceTransport();
   resilienceFields.transport.textContent = "Paused";
+  // Every other change reaches a screen reader through the decision panel; a pause changes no
+  // decision, so it is announced here.
+  if (sceneAnnouncer) sceneAnnouncer.textContent = "Fault replay paused.";
 });
 resilienceActions.step.addEventListener("click", () => {
   if (!selectedResilience) return;
@@ -1695,8 +1730,10 @@ const setScenarioControlsEnabled = (enabled) => {
 const setResilienceControlsEnabled = (enabled) => {
   const available = Boolean(enabled) && rendererOperational;
   for (const button of resilienceScenarios.querySelectorAll("button")) button.disabled = !available;
-  for (const [name, control] of Object.entries(resilienceActions)) control.disabled = !available || name === "pause";
-  resilienceScrubber.disabled = !available;
+  // The transport acts on the chosen fault; with none chosen there is nothing for it to run.
+  const armed = available && Boolean(selectedResilience);
+  for (const [name, control] of Object.entries(resilienceActions)) control.disabled = !armed || name === "pause";
+  resilienceScrubber.disabled = !armed;
 };
 
 const setRulesUnavailable = () => {
@@ -1722,6 +1759,7 @@ const showReceiptLoadFailure = () => {
   phaseElement.textContent = "Simulation paused";
   statusCode.textContent = "fixture_unavailable";
   outcomeElement.textContent = "Unavailable";
+  delete outcomeElement.dataset.outcome;
   showDecisionCode("fixture_unavailable");
   reasonElement.textContent = "The recorded interlock receipt bundle could not be loaded or validated. The simulation remains paused.";
   adapterOutput.textContent = "No command authority";
@@ -1765,6 +1803,29 @@ const showBootstrapFailure = () => {
   reasonElement.textContent = "The simulation could not initialise and remains paused.";
 };
 
+// What a link asks for beyond its scenario: the tour, a fault or the Fleet view. If the context is
+// lost while the page loads, the request waits for the browser to restore the scene.
+let requestedViewPending = false;
+const openRequestedView = () => {
+  requestedViewPending = !rendererOperational;
+  if (requestedViewPending) return;
+  const requestedResilience = initialParameters.get("resilience");
+  if (userSelectedScenario) {
+    // The visitor chose a scenario, fault or Play while Fleet evidence loaded; keep it.
+    if (initialParameters.get("fleet") === "1" && !fleetMode) setFleetMode(true);
+  } else if (initialParameters.get("tour") === "1") {
+    openOperatorTour(initialParameters.get("step"), { reveal: "landing" });
+  } else if (fleetEvidence.resilience.scenarios.some(({ id }) => id === requestedResilience)) {
+    selectResilienceScenario(requestedResilience);
+    setFleetMode(initialParameters.get("fleet") === "1");
+  } else if (expectedScenarioIDs.includes(requestedScenario)) {
+    setFleetMode(initialParameters.get("fleet") === "1");
+  } else {
+    setFleetMode(initialParameters.get("fleet") === "1");
+    if (root.querySelector("#fault-replay").open) selectResilienceScenario(fleetEvidence.resilience.scenarios[0].id);
+  }
+};
+
 const bootstrap = async () => {
   stage.dataset.receiptsReady = "false";
   stage.dataset.fleetReady = "false";
@@ -1779,14 +1840,13 @@ const bootstrap = async () => {
     const receiptTask = settle(loadReceiptBundle());
     const fleetTask = settle(loadFleetEvidence());
     const requestedResilience = initialParameters.get("resilience");
-    const requestedScenario = initialParameters.get("scenario");
 
     const receiptResult = await receiptTask;
     const receiptReady = receiptResult.ok;
     if (receiptReady && rendererOperational) {
       setScenarioControlsEnabled(true);
       playButton.disabled = false;
-      selectScenario(expectedScenarioIDs.includes(requestedScenario) ? requestedScenario : "safe", { camera: "cut" });
+      selectScenario(startingScenario, { camera: "cut" });
       // A shared scenario or fault link lands on the workspace, unless the visitor has already
       // scrolled or moved focus.
       if ((requestedScenario || requestedResilience) && initialParameters.get("tour") !== "1" && initialParameters.get("embed") !== "1") {
@@ -1811,24 +1871,11 @@ const bootstrap = async () => {
       showFleetLoadFailure();
     }
 
-    if (receiptReady && fleetReady && rendererOperational) {
-      fleetButton.disabled = false;
-      tourButton.disabled = false;
+    if (receiptReady && fleetReady) {
+      fleetButton.disabled = !rendererOperational;
+      tourButton.disabled = !rendererOperational;
       setResilienceControlsEnabled(true);
-      if (userSelectedScenario) {
-        // The visitor chose a scenario, fault or Play while Fleet evidence loaded; keep it.
-        if (initialParameters.get("fleet") === "1" && !fleetMode) setFleetMode(true);
-      } else if (initialParameters.get("tour") === "1") {
-        openOperatorTour(initialParameters.get("step"), { reveal: "landing" });
-      } else if (fleetEvidence.resilience.scenarios.some(({ id }) => id === requestedResilience)) {
-        selectResilienceScenario(requestedResilience);
-        setFleetMode(initialParameters.get("fleet") === "1");
-      } else if (expectedScenarioIDs.includes(requestedScenario)) {
-        setFleetMode(initialParameters.get("fleet") === "1");
-      } else {
-        setFleetMode(initialParameters.get("fleet") === "1");
-        if (root.querySelector("#fault-replay").open) selectResilienceScenario(fleetEvidence.resilience.scenarios[0].id);
-      }
+      openRequestedView();
     }
   } catch (error) {
     console.error("Bounder simulator bootstrap failed closed", error);
@@ -1848,19 +1895,19 @@ const syncStageRendering = () => {
   else { lastTime = 0; scheduleAnimation(); }
 };
 if (typeof IntersectionObserver === 'function') {
-  const visibilityObserver = new IntersectionObserver(([entry]) => {
-    stageVisible = entry.isIntersecting;
+  const visibilityObserver = new IntersectionObserver((entries) => {
+    // One callback can carry several changes, oldest first. Only the newest says where the stage
+    // is now; reading the first left a stage that had just scrolled into view undrawn.
+    stageVisible = entries.at(-1).isIntersecting;
     syncStageRendering();
   });
   visibilityObserver.observe(stage);
 }
 stage.addEventListener('viewchange', syncStageRendering);
 controls.addEventListener('change', scheduleAnimation);
-// A drag takes over from any scripted camera move.
-controls.addEventListener('start', () => { cameraTween = undefined; });
+controls.addEventListener('start', interruptCameraTween);
 document.fonts?.ready.then(() => {
-  redrawWorldLabels();
-  layoutWorldLabels(stage.clientHeight);
+  layoutWorldLabels(stage.clientHeight, { redraw: true });
   scheduleAnimation();
 }).catch(() => {});
 
@@ -1886,7 +1933,7 @@ viewButtons.forEach((button) => {
 qualityControl.addEventListener('change', () => {
   if (!rendererOperational) return;
   const low = qualityControl.value === 'low';
-  renderer.setPixelRatio(low ? 1 : Math.min(window.devicePixelRatio, 1.5));
+  lowPower = low;
   // Toggling only shadowMap.enabled leaves compiled shaders sampling a stale shadow map.
   // Changing the sun's castShadow changes the lights state, which recompiles every lit material
   // with or without shadows; marking every material for update makes that explicit.
@@ -1914,7 +1961,9 @@ if (startingQualityReason) {
 root.querySelector('#fault-replay').addEventListener('toggle', (event) => {
   if (!rendererOperational || !fleetEvidence || !receiptsByScenario.size) return;
   if (event.target.open && !resilienceMode) {
+    leaveOperatorTour();
     selectResilienceScenario(selectedResilience?.id ?? fleetEvidence.resilience.scenarios[0].id);
+    syncSelectionURL();
   } else if (!event.target.open && resilienceMode) {
     // Closing Fault replay hands the scene back to the scenario shown before it opened.
     leaveOperatorTour();
@@ -1937,6 +1986,7 @@ if (shouldLoadNb3Atlas({ startingQualityReason }) && isNb3AtlasRequested({ docum
     townBuildings,
     drone,
     fleetDrones,
+    paintedWindowGlow,
     startingQualityReason,
     onApplied: () => {
       stage.dataset.nb3AtlasLoaded = "true";

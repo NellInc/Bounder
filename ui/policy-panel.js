@@ -68,8 +68,11 @@ export const bootstrapPolicyRoundTrip = (
     ? ED25519_UNSUPPORTED_MESSAGE
     : "Choose the published vector or a local compatible file.";
 
-  const setStatus = (state, label, message) => {
+  const setStatus = (state, label, message, reason) => {
     status.dataset.state = state;
+    // The reason lets the panel style missing evidence apart from a failed check.
+    if (reason) status.dataset.reason = reason;
+    else delete status.dataset.reason;
     statusLabel.textContent = label;
     statusMessage.textContent = message;
   };
@@ -110,7 +113,7 @@ export const bootstrapPolicyRoundTrip = (
       setStep(stage, "unsupported", "This browser cannot check Ed25519");
     } else if (kind === "unavailable") {
       // A transport failure is not a verdict on the bytes: it marks where evidence ran out.
-      setStatus("rejected", "Unavailable", `${detail} Check your connection, then retry the published example, or inspect a compatible local JSON file.`);
+      setStatus("rejected", "Unavailable", `${detail} Check your connection, then retry the published example, or inspect a compatible local JSON file.`, "unavailable");
       setStep(stage, "unavailable", "Evidence could not be fetched");
     } else {
       setStatus("rejected", "Rejected", detail);

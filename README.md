@@ -30,7 +30,7 @@ the build actually publishes.
 | File | Purpose |
 |---|---|
 | `index.html` | Project positioning, architecture, applications, maturity, and contribution path |
-| `site.js` | Shared root-page behaviour across every published page |
+| `site.js` | Homepage behaviour: embedded-simulator sizing and fallback messages |
 | `continuity-evidence.js` | Signed live-continuity evidence loader, lease controller, and recorded local fallback |
 | `simulator.html` | Interactive 3D demonstration of local interlock decisions and protection rules |
 | `simulator.js` and `simulator.css` | Stable composition root and responsive simulator presentation |
@@ -46,8 +46,8 @@ the build actually publishes.
 | `data/creedspace-bounder-golden-v1.json` | Cross-language Ed25519 Fleet policy vector used by the browser verifier |
 | `data/creedspace-bounder-roundtrip-v1.json` | Signed receipt exported by the real Go guardian from that exact Fleet vector |
 | `data/bounder-fleet-evidence.v1.json` | Recorded 16-Guardian Fleet laboratory observation, published as an observation rather than a derived output |
-| `data/creedspace-bounder-manipulator-*.json` | Mirrored preview of the manipulator profile contract: an example profile and a signed golden vector, not yet covered by producer derivation |
-| `schemas/` | Published JSON Schemas for policy, envelope, profile, checkpoint, receipt, receipt bundle, round trip, resilience evidence, observability, evidence provenance, release manifest v2 and the manipulator profile preview |
+| `data/creedspace-bounder-manipulator-*.json` and `data/creedspace-bounder-ground-*.json` | Mirrored preview of the manipulator profile contract (an example profile and a signed golden vector) and of the ground and legged robot profile contract (an example profile and two signed golden vectors); neither is yet covered by producer derivation |
+| `schemas/` | Published JSON Schemas for policy, envelope, profile, checkpoint, receipt, receipt bundle, round trip, resilience evidence, observability, evidence provenance, release manifest v2 and the manipulator and ground profile previews |
 | `guides/INTEGRATION.md` | Creed Space Fleet to Bounder contract, browser verification and platform-adapter guide |
 | `release/` | Immutable SHA-256 integrity manifests for each sealed reference release |
 | `assets/` | Published brand mark, wordmark, touch icon, self-hosted fallback font (SIL Open Font License), and the two-minute explainer film, poster and English captions (`assets/video/`, all rights reserved) |
@@ -122,8 +122,8 @@ npm run verify
 # Deterministic design lint. Triage results rather than bulk-fixing.
 node_modules/.bin/impeccable detect .
 
-# After an authorised deploy, confirm the site serves this checkout's VERSION.
-npm run check:live -- --url https://www.bounder.io --attempts 10
+# After an authorised deploy, confirm the site serves this checkout's VERSION and homepage.
+npm run check:live -- --url https://www.bounder.io --full --attempts 10
 ```
 
 `npm run build` assembles the exact GitHub Pages payload in `_site/`. A release
@@ -165,7 +165,7 @@ The simulator never decides whether a scenario is allowed. It loads same-origin
 `NellInc/Bounder-from-org` producer repository. This public repository owns
 presentation, verification, publication, and release sealing. The producer owns the decision, policy,
 checkpoint, resilience, and private observability contract semantics; this site publishes byte-identical
-copies of its thirteen shared schemas (the manipulator preview is not yet one of them).
+copies of its thirteen shared schemas (the manipulator and ground previews are not yet among them).
 
 The browser can verify a Fleet envelope locally, but it does not mint authority
 or substitute for the Go interlock. Verify clean regeneration from a current
