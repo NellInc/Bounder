@@ -454,6 +454,52 @@ test("guided tour traverses all six proofs and restores focus when finished", as
   await expect(root).not.toHaveAttribute("data-operator-tour-step", /.+/);
   expect(new URL(page.url()).searchParams.has("tour")).toBe(false);
   expect(new URL(page.url()).searchParams.has("step")).toBe(false);
+
+  // A fault opened by hand ends the tour, so the scene, the panel and the link name one thing.
+  await tourButton.click();
+  await expect(tour).toBeVisible();
+  await page.locator("#fault-replay > summary").click();
+  await expect(tour).toBeHidden();
+  await expect(page.locator(".decision-code")).toHaveText("ready");
+  await expect
+    .poll(() => new URL(page.url()).search)
+    .toBe("?resilience=network-partition");
+});
+
+test("a link to a fault still opens it when the scene is dropped and restored while loading", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let releaseFleet;
+  const fleetGate = new Promise((resolve) => {
+    releaseFleet = resolve;
+  });
+  await page.route("**/data/bounder-fleet-evidence.v1.json", async (route) => {
+    await fleetGate;
+    await route.continue();
+  });
+  await page.goto("/simulator.html?resilience=audit-outage");
+  const stage = page.locator(".simulator-stage");
+  const canvas = stage.locator("canvas");
+  const faultReplay = page.locator("#fault-replay");
+  try {
+    await expect(stage).toHaveAttribute("data-receipts-ready", "true");
+    await canvas.dispatchEvent("webglcontextlost");
+    await expect(stage).toHaveAttribute("data-webgl", "context-lost");
+  } finally {
+    releaseFleet();
+  }
+  // Without a scene there is nothing for the fault to drive, so the link waits.
+  await expect(stage).toHaveAttribute("data-fleet-ready", "true");
+  await expect(faultReplay).not.toHaveAttribute("open", /.*/);
+  await canvas.dispatchEvent("webglcontextrestored");
+  await expect(stage).toHaveAttribute("data-webgl", "ready");
+  await expect(faultReplay).toHaveAttribute("open", /.*/);
+  await expect(
+    page.locator("[data-resilience-scenario='audit-outage']"),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".decision-code")).toHaveText("ready");
 });
 
 test("receipt failure pauses the simulator without granting authority", async ({
@@ -481,6 +527,22 @@ test("receipt failure pauses the simulator without granting authority", async ({
     page.locator("[data-receipt]").filter({ hasText: "Loading" }),
   ).toHaveCount(0);
   await expect(page.locator(".rule-stack li.is-pass")).toHaveCount(0);
+
+  // Fault replay runs on the Fleet evidence alone. Closing it returns the panel to the failure,
+  // never to the fault's last words or colour.
+  await expect(page.locator(".simulator-stage")).toHaveAttribute(
+    "data-fleet-ready",
+    "true",
+  );
+  const outcome = page.locator(".decision-outcome");
+  const faultSummary = page.locator("#fault-replay > summary");
+  await faultSummary.click();
+  for (let event = 0; event < 3; event += 1)
+    await page.locator("[data-resilience-action='step']").click();
+  await expect(outcome).toHaveAttribute("data-outcome", "held");
+  await faultSummary.click();
+  await expect(outcome).toHaveText("Unavailable");
+  await expect(outcome).not.toHaveAttribute("data-outcome", /.*/);
 });
 
 test("receipt failure in the 3D view resolves every receipt cell and rule to unavailable", async ({
@@ -901,6 +963,9 @@ test("the accessible evidence view renders recorded Fleet evidence and determini
   await page.locator("#fault-replay > summary").click();
   await expect(page.locator("[data-resilience-unavailable]")).toBeHidden();
   await expect(page.locator(".resilience-lab")).toBeVisible();
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get("resilience"))
+    .toBe("network-partition");
   await page.locator("[data-resilience-action='step']").click();
   await expect(page.locator(".resilience-event.is-current")).toHaveCount(1);
   await page.getByRole("button", { name: "Civilian buffer" }).click();
@@ -1233,6 +1298,10 @@ test("visibility, focus exceptions and WebGL context loss stop active state safe
   await expect(page.locator(".adapter-output")).toHaveText(
     "No command authority",
   );
+  // The failure is the page's own, so the engine is not named as its source.
+  await expect(page.locator(".receipt-source")).toHaveText(
+    "3D view unavailable",
+  );
   await expect(
     page.getByRole("button", { name: "Play simulation" }),
   ).toBeDisabled();
@@ -1249,6 +1318,9 @@ test("visibility, focus exceptions and WebGL context loss stop active state safe
   // Recorded receipts stay inspectable while the scene is paused; the scene stays hidden.
   await page.getByRole("button", { name: "Civilian buffer" }).click();
   await expect(page.locator(".decision-code")).toHaveText("civilian_proximity");
+  await expect(page.locator(".receipt-source")).toHaveText(
+    "Recorded interlock receipt (Go engine)",
+  );
   await expect(stage).toHaveAttribute("data-fail-closed", "true");
   await expect(
     page.getByRole("button", { name: "Play simulation" }),

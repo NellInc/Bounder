@@ -158,6 +158,16 @@ test("full live check verifies canonical metadata, security.txt, simulator.html,
     });
   };
 
+  // Held to a page, only the same bytes pass. /index.html answers for it, because "/" can still be
+  // the previous copy just after a deploy.
+  const page = "<!doctype html><title>This checkout</title>\n";
+  const servingIndex = (body) => async (target) => (new URL(target).pathname === "/index.html"
+    ? new Response(body, { status: 200, headers: { "content-type": "text/html" } })
+    : mockFull()(target));
+  const heldTo = (body) => observeLive({ url: "https://www.bounder.io", full: true, expectedVersion: "1.2.13", expectedHomepage: page, fetchImpl: servingIndex(body) });
+  assert.deepEqual((await heldTo(page)).failures, []);
+  assert.deepEqual((await heldTo("<!doctype html><title>The previous page</title>\n")).failures, ["homepage does not match this checkout's index.html"]);
+
   const okApex = await observeLive({ url: "https://www.bounder.io", apexUrl: "https://bounder.io", full: true, expectedVersion: "1.2.13", fetchImpl: mockFull() });
   assert.deepEqual(okApex.failures, []);
   assert.equal(okApex.apex_status, 200);
