@@ -1897,7 +1897,12 @@ test("a finger can hit the wordmark well above its letters and still hit every l
     for (const link of document.querySelectorAll(
       "a.wordmark, .header-nav a, .secondary-nav a",
     )) {
-      link.scrollIntoView({ block: "center", inline: "nearest" });
+      // The site scrolls smoothly, so without this the link is measured before it arrives.
+      link.scrollIntoView({
+        block: "center",
+        inline: "nearest",
+        behavior: "instant",
+      });
       const box = link.getBoundingClientRect();
       const middle = box.top + box.height / 2;
       const reach = link.matches(".wordmark") ? -20 : 0;
@@ -1908,4 +1913,58 @@ test("a finger can hit the wordmark well above its letters and still hit every l
   });
   expect(misses).toEqual([]);
   await context.close();
+});
+
+test("Windows High Contrast keeps the wordmark readable and the scene key in the scene's colours", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ forcedColors: "active" });
+  const page = await context.newPage();
+  await page.goto("/");
+  // The photograph behind the header ignores the theme, so the mark needs the theme's own pair.
+  const { mark, theme } = await page.evaluate(() => {
+    const style = (selector) =>
+      getComputedStyle(document.querySelector(selector));
+    return {
+      mark: [
+        style(".site-header .wordmark").backgroundColor,
+        style(".site-header .brand-lockup").backgroundColor,
+      ],
+      theme: [style("body").backgroundColor, style("body").color],
+    };
+  });
+  expect(mark).toEqual(theme);
+  expect(new Set(theme).size).toBe(2);
+
+  await page.goto("/simulator.html?webgl=off");
+  const [swatch, route] = await page.evaluate(() => {
+    const style = getComputedStyle(document.querySelector(".legend-route"));
+    const paint = document.createElement("canvas").getContext("2d");
+    return [style.backgroundColor, style.getPropertyValue("--route")].map(
+      (colour) => {
+        paint.fillStyle = "#000000";
+        paint.fillStyle = colour.trim();
+        return paint.fillStyle;
+      },
+    );
+  });
+  expect(swatch).toBe(route);
+  await context.close();
+});
+
+test("the homepage badge stays neutral while the live proof is unavailable", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".continuity")).toHaveAttribute(
+    "data-state",
+    "unavailable",
+  );
+  const dot = await page.evaluate(
+    () =>
+      getComputedStyle(document.querySelector(".continuity-state"), "::before")
+        .backgroundColor,
+  );
+  const channels = dot.match(/\d+/g).slice(0, 3).map(Number);
+  expect(Math.max(...channels) - Math.min(...channels)).toBeLessThan(32);
 });
