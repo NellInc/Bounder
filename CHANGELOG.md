@@ -2,7 +2,7 @@
 
 ## 1.2.17 · 2026-12-25 (source candidate, unsealed)
 
-The browser icon, home-screen icon and social card use the site's lime. They had kept the brighter one that 1.2.13 replaced. Development packages and GitHub Actions are updated; none of them ships with the site.
+The browser icon, home-screen icon and social card use the site's lime. They had kept the brighter one that 1.2.13 replaced. The caption under the 3D scene no longer explains the scene; on narrow screens it still holds the key. Development packages and GitHub Actions are updated; none of them ships with the site.
 
 ## 1.2.16 · 2026-12-24 (published without a sealed manifest)
 

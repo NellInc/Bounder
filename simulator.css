@@ -747,16 +747,13 @@
   text-transform: uppercase;
 }
 
+/* The scene's key, shown here only when the stage is too narrow for its legend. */
 .scene-caption {
+  display: none;
   margin: 0.6rem 0 0;
   color: var(--ink-soft);
   font-size: 0.8rem;
   line-height: 1.5;
-}
-
-/* The caption carries the key only when the stage is too narrow for its legend. */
-.scene-caption [data-scene-key] {
-  display: none;
 }
 
 /* Without a renderer the text view stands in for the scene: camera controls, the detail
@@ -2214,7 +2211,7 @@
 
 /* The same width as above, measured outside the stage's two 1px borders. */
 @container scene (max-width: 421px) {
-  .scene-caption [data-scene-key] { display: inline; }
+  .scene-caption { display: block; }
 }
 
 @media (hover: hover) {
