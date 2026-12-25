@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { isMainModule, repositoryRoot } from "./lib/cli-helpers.mjs";
 
 // Read-only post-deployment observation: verifies that the site at --url serves this checkout's
-// VERSION, homepage HTML, and (with --full / --apex-url) canonical metadata, custom 404 page,
-// /simulator.html, /.well-known/security.txt, and apex redirect to the canonical origin. It sends
-// GET requests only and writes nothing, turning "deployed" into "verified in the served bytes".
+// VERSION and an HTML homepage, and (with --full / --apex-url) that the homepage is this checkout's
+// index.html, its canonical metadata, the custom 404 page, /simulator.html, /.well-known/security.txt,
+// and the apex redirect to the canonical origin. It sends GET requests only and writes nothing,
+// turning "deployed" into "verified in the served bytes".
 // It checks publication only; it says nothing about the continuity feed, whose own /health
 // endpoint reports freshness.
 
@@ -140,7 +141,7 @@ function extractMetaUrls(html, tagName, keyAttr, keyValue, valueAttr) {
   return matches;
 }
 
-export async function observeLive({ url, apexUrl = "", full = false, expectedVersion, fetchImpl = fetch, timeoutMs = REQUEST_TIMEOUT_MS, now = () => Date.now() }) {
+export async function observeLive({ url, apexUrl = "", full = false, expectedVersion, expectedHomepage = null, fetchImpl = fetch, timeoutMs = REQUEST_TIMEOUT_MS, now = () => Date.now() }) {
   const base = url.endsWith("/") ? url : `${url}/`;
   const canonicalOrigin = new URL(base).origin;
   const stamp = now();
@@ -164,11 +165,18 @@ export async function observeLive({ url, apexUrl = "", full = false, expectedVer
         failures.push(`homepage missing og:url metadata for ${base}`);
       }
     }
-    const [secTxt, simulator, notFound] = await Promise.all([
+    const [secTxt, simulator, notFound, published] = await Promise.all([
       fetchText(fetchImpl, new URL(`.well-known/security.txt?live-check=${stamp}`, base).href, timeoutMs),
       fetchText(fetchImpl, new URL(`simulator.html?live-check=${stamp}`, base).href, timeoutMs),
-      fetchText(fetchImpl, new URL(`__bounder-live-check-404-${stamp}__`, base).href, timeoutMs)
+      fetchText(fetchImpl, new URL(`__bounder-live-check-404-${stamp}__`, base).href, timeoutMs),
+      // Visitors keep "/" in the cache in front of the site, and GitHub's ignores query strings, so
+      // just after a deploy "/" can still be the old page. The same file under its own name is
+      // seldom cached.
+      expectedHomepage === null ? null : fetchText(fetchImpl, new URL(`index.html?live-check=${stamp}`, base).href, timeoutMs)
     ]);
+    if (published && (published.status !== 200 || published.body !== expectedHomepage)) {
+      failures.push("homepage does not match this checkout's index.html");
+    }
     extra.security_txt_status = secTxt.status;
     extra.simulator_status = simulator.status;
     extra.not_found_status = notFound.status;
@@ -203,6 +211,7 @@ export async function checkLive({
   apexUrl = "",
   full = false,
   expectedVersion,
+  expectedHomepage = null,
   attempts = DEFAULT_ATTEMPTS,
   delayMs = DEFAULT_DELAY_MS,
   fetchImpl = fetch,
@@ -212,7 +221,7 @@ export async function checkLive({
   let last = null;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      last = await observeLive({ url, apexUrl, full, expectedVersion, fetchImpl, now });
+      last = await observeLive({ url, apexUrl, full, expectedVersion, expectedHomepage, fetchImpl, now });
     } catch (error) {
       last = { observed_version: null, homepage_status: null, failures: [`request failed: ${error.message}`] };
     }
@@ -226,13 +235,20 @@ export async function checkLive({
 
 export async function runCheckLiveCli(args = process.argv.slice(2), logger = console, overrides = {}) {
   const options = parseCheckLiveArguments(args);
-  const expectedVersion = options.expectVersion || (await readFile(join(overrides.root || repositoryRoot, "VERSION"), "utf8")).trim();
+  const root = overrides.root || repositoryRoot;
+  const expectedVersion = options.expectVersion || (await readFile(join(root, "VERSION"), "utf8")).trim();
   if (!VERSION_PATTERN.test(expectedVersion)) throw new Error("the local VERSION file does not hold a release version");
+  // Pages can change without a new VERSION, so a full check compares the homepage as well. With
+  // --expect-version the site is being held to some other publication than this checkout.
+  const expectedHomepage = options.full && !options.expectVersion
+    ? new TextDecoder("utf-8").decode(await readFile(join(root, "index.html")))
+    : null;
   const result = await checkLive({
     url: options.url,
     apexUrl: options.apexUrl,
     full: options.full,
     expectedVersion,
+    expectedHomepage,
     attempts: options.attempts,
     delayMs: options.delayMs,
     ...overrides

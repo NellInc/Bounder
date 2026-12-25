@@ -248,8 +248,9 @@ export function planForPaths(model, paths, { claim = null } = {}) {
 }
 
 export async function gitChangedPaths({ root = repositoryRoot, base = null, gitRunner = execFileAsync } = {}) {
+  // --no-renames lists a moved file at both addresses, so the rules for the place it left still apply.
   const args = base
-    ? ["--no-optional-locks", "-C", root, "diff", "--name-only", "--diff-filter=ACMRDTUXB", `${base}...HEAD`, "--"]
+    ? ["--no-optional-locks", "-C", root, "diff", "--name-only", "--no-renames", "--diff-filter=ACMRDTUXB", `${base}...HEAD`, "--"]
     : ["--no-optional-locks", "-C", root, "status", "--porcelain=v1", "-z", "--untracked-files=all"];
   const { stdout } = await gitRunner("/usr/bin/git", args, {
     encoding: "buffer",

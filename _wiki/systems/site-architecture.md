@@ -3,7 +3,7 @@
 <!-- wiki:type = system -->
 <!-- wiki:scope = bounder -->
 <!-- wiki:created = 2026-05-23 -->
-<!-- wiki:updated = 2026-12-18 -->
+<!-- wiki:updated = 2026-12-24 -->
 <!-- wiki:status = active -->
 
 ## Summary
@@ -12,7 +12,7 @@ Bounder.io is the static public verification and presentation layer for a simula
 
 ## Source and Archive Boundary
 
-The Guardian explanation links to the recorded altitude check. The simulation shows a denied loiter request at 120 metres because the aircraft exceeds its signed ceiling. (`index.html:422 "recorded altitude check"`, `data/bounder-receipts.v1.json:478-504 "altitude_above_maximum"`)
+The Guardian explanation links to the recorded altitude check. The simulation shows a loiter request denied because the aircraft, at 120 metres, is above its signed ceiling. (`index.html:421 "recorded altitude check"`, `data/bounder-receipts.v1.json:478-504 "altitude_above_maximum"`)
 
 The root pages and modules are the only active site source. The `docs/` tree is a preserved Squarespace-era snapshot with search exclusion and no production support. (`README.md:73-79 "preserved Squarespace-era clone"`; `SECURITY.md:3-10`; `tests/site-quality.test.js:49-55`)
 
@@ -42,7 +42,7 @@ simulator.html
         +-- runtime/json/policy-json.js + runtime/transport/bounded-json.js
 ```
 
-The controller and UI imports establish this dependency shape. (`simulator/controller.js:4 "createTownScene"`; `ui/policy-panel.js:1-6`; `ui/policy-roundtrip-panel.js:1 "policy-panel.js"`) The UI seam, not the policy runtime, mounts the round-trip panel. (`simulator.html:406 "ui/policy-roundtrip-panel.js"`; `simulator-bootstrap.js:28-49`; `simulator/controller.js:1-14`; `simulator-fallback.js:1-8`; `runtime/simulator/contracts-core.js:1-1`; `staging-feed.js:1-1`)
+The controller and UI imports establish this dependency shape. (`simulator/controller.js:4 "createTownScene"`; `ui/policy-panel.js:1-6`; `ui/policy-roundtrip-panel.js:1 "policy-panel.js"`) The UI seam, not the policy runtime, mounts the round-trip panel. (`simulator.html:400 "ui/policy-roundtrip-panel.js"`; `simulator-bootstrap.js:28-49`; `simulator/controller.js:1-14`; `simulator-fallback.js:1-8`; `runtime/simulator/contracts-core.js:1-1`; `staging-feed.js:1-1`)
 
 ## Component Map
 
@@ -63,7 +63,7 @@ The module exports, browser structure, and build code define these roles. (`cont
 
 ## Homepage explainer
 
-The homepage offers a self-hosted two-minute film through a native player with controls, a poster and `preload="auto"`. English captions accompany the film, and an eight-paragraph transcript remains available in a disclosure. The caption and transcript retain the simulation-only boundary and separate physical safety validation from browser exploration. (`index.html:361-389 "bounder-explainer"`; `index.html:371 "simulation-only"`; `index.html:382 "physical safety remains a separate engineering and validation responsibility"`)
+The homepage offers a self-hosted two-minute film through a native player with controls, a poster and `preload="auto"`. English captions accompany the film, and an eight-paragraph transcript remains available in a disclosure. The caption and transcript retain the simulation-only boundary and separate physical safety validation from browser exploration. The film and its captions have different version names, so the build pairs them through the page's own `<video>` markup before comparing their lengths. (`scripts/build-site.mjs:1016-1030 "findCaptionPairs"`) (`index.html:361-389 "bounder-explainer"`; `index.html:370 "simulation-only"`; `index.html:381 "physical safety remains a separate engineering and validation responsibility"`)
 
 ## Contact and rendering lifecycle
 
@@ -71,15 +71,15 @@ The contact page progressively enhances its existing Formspree form through `ui/
 
 The contact CSP permits connections to the same origin and Formspree. That submission channel is separate from local policy-file inspection. (`contact.html:8 "connect-src"`; `guides/INTEGRATION.md:128 "Selecting a JSON file reads its contents in the browser and does not upload it."`)
 
-The simulator schedules rendering on demand: after a frame it continues only while a flight plays (never under reduced motion, where Play jumps to the recorded decision), a navigation key is held, or the camera is moving, otherwise it marks the animation idle; a finished flight stops playback so the loop idles on the recorded state. The scheduler waits for evidence bootstrap to settle and for a visible, operational scene; interaction can request another frame while paused. An initially open fault disclosure selects its first recorded fault after Fleet evidence is ready. These are presentation transitions, never changes to policy authority. (`simulator/controller.js:1443 "if ((playing && !reduceMotion) || pressedNavigationKeys.size"`; `simulator/controller.js:1600 "Reduced motion: no flight"`; `simulator/controller.js:1453 "bootstrapSettled"`; `simulator/controller.js:1837 "bootstrapSettled = true"`; `simulator/controller.js:1830 "fault-replay"`)
+The simulator schedules rendering on demand: after a frame it continues only while a flight plays (never under reduced motion, where Play jumps to the recorded decision), a navigation key is held, or the camera is moving, otherwise it marks the animation idle; a finished flight stops playback so the loop idles on the recorded state. The scheduler waits for evidence bootstrap to settle and for a visible, operational scene; interaction can request another frame while paused. A size applied before bootstrap settles never counts as drawn, and of several queued visibility changes only the newest decides, so a stage cannot scroll into view blank. (`simulator/controller.js:1396-1399 "appliedSize = bootstrapSettled"`; `simulator/controller.js:1898-1901 "entries.at(-1).isIntersecting"`) An initially open fault disclosure selects its first recorded fault after Fleet evidence is ready, and the disclosure closes when a scenario takes the scene back, so a fault's details never sit beside another decision. (`simulator/controller.js:1593-1605 "leaveResilienceMode"`) Opening it by hand ends the guided tour. When the browser drops the WebGL context, the panel names the page's own 3D view as the source, never the engine, and a link's request for the tour, a fault or the Fleet view waits for the context to return. (`simulator/controller.js:1808-1812 "requestedViewPending"`) These are presentation transitions, never changes to policy authority. (`simulator/controller.js:1463 "if ((playing && !reduceMotion) || pressedNavigationKeys.size"`; `simulator/controller.js:1632 "Reduced motion: no flight"`; `simulator/controller.js:1473 "bootstrapSettled"`; `simulator/controller.js:1884 "bootstrapSettled = true"`; `simulator/controller.js:1825 "fault-replay"`)
 
 ## Evidence Modes
 
-1. **Recorded receipts:** deterministic same-origin decisions drive every simulator scenario. (`README.md:45 "Deterministic decisions generated by the canonical Go interlock"`; `simulator/controller.js:1779 "loadReceiptBundle"`)
-2. **Recorded Fleet pilot:** a local evidence bundle supports fleet and resilience views. (`README.md:43 "Recorded 100-Guardian pilot"`; `simulator/controller.js:770 "loadPilotEvidence"`)
+1. **Recorded receipts:** deterministic same-origin decisions drive every simulator scenario. (`README.md:45 "Deterministic decisions generated by the canonical Go interlock"`; `simulator/controller.js:1840 "loadReceiptBundle"`)
+2. **Recorded Fleet pilot:** a local evidence bundle supports fleet and resilience views. (`README.md:43 "Recorded 100-Guardian pilot"`; `simulator/controller.js:777 "loadPilotEvidence"`)
 3. **Optional staging feed:** bounded external data can replace the recorded pilot only after validation; failure retains the fallback. The recorded fallback loads from any same-origin http(s) page, while the live URL stays behind the host allowlist. (`staging-feed.js:283 "resolveFeedURL"`; `staging-feed.js:300 "resolveRecordedURL"`; `staging-feed.js:438 "loadPilotEvidence"`)
-4. **Optional resilience stream:** same-origin or loopback events can drive the lab; malformed or absent streams fall back to the committed timeline. (`runtime/simulator/contracts-core.js:763-849`; `simulator/controller.js:660 "resilience stream timed out"`)
-5. **Live continuity proof:** the homepage verifies a signed aggregate envelope and expires it when its lease ends. A monitor re-reads the feed a minute before the lease ends and at least every five minutes, backs off after failures, pauses in hidden tabs, and keeps a still-valid proof on screen until its own expiry; a repeated proof counts as no newer proof, and rollback is still refused. Each failure is named rather than shown as recorded figures in live cells, and a browser without Ed25519 WebCrypto reads "Cannot verify here". Without JavaScript, a `<noscript>` note replaces the loading state. (`index.html:18-20 "bounder-continuity-feed"`; `index.html:533 "continuity-noscript"`; `continuity-evidence.js:396 "createContinuityLeaseController"`; `continuity-evidence.js:487-495 "CONTINUITY_REFRESH"`; `continuity-evidence.js:497 "classifyContinuityFailure"`; `continuity-evidence.js:511 "startContinuityMonitor"`)
+4. **Optional resilience stream:** same-origin or loopback events can drive the lab; malformed or absent streams fall back to the committed timeline. (`runtime/simulator/contracts-core.js:763-849`; `simulator/controller.js:666 "resilience stream timed out"`)
+5. **Live continuity proof:** the homepage verifies a signed aggregate envelope and expires it when its lease ends. A monitor re-reads the feed a minute before the lease ends and at least every five minutes, backs off after failures, pauses in hidden tabs, and keeps a still-valid proof on screen until its own expiry; a repeated proof counts as no newer proof, and rollback is still refused. Each failure is named rather than shown as recorded figures in live cells, and a browser without Ed25519 WebCrypto reads "Cannot verify here". Without JavaScript, a `<noscript>` note replaces the loading state. (`index.html:18-20 "bounder-continuity-feed"`; `index.html:532 "continuity-noscript"`; `continuity-evidence.js:396 "createContinuityLeaseController"`; `continuity-evidence.js:487-495 "CONTINUITY_REFRESH"`; `continuity-evidence.js:497 "classifyContinuityFailure"`; `continuity-evidence.js:511 "startContinuityMonitor"`)
 6. **Local policy laboratory:** the browser verifies the published Fleet vector and recorded round trip without creating authority. (`guides/INTEGRATION.md:74-84 "Inspection is entirely local"`)
 
 ## Publication Pipeline
@@ -115,7 +115,7 @@ The current canonical domain file contains `www.bounder.io`, matching page canon
 ## Current Friction
 
 1. Compatibility facades preserve existing imports while named policy modules own validation, evaluation, round-trip matching, and presentation state. The controller delegates scene creation and Fleet row rendering; controller orchestration and the simulator contract implementation remain broader maintenance surfaces. (`runtime/policy/contracts.js:145 "verifyEnvelope"`; `runtime/policy/roundtrip.js:44 "validateRoundTripEvidence"`; `runtime/simulator/contracts-core.js:197-849`; `simulator/controller.js:4 "createTownScene"`; `ui/policy-panel.js:44 "bootstrapPolicyRoundTrip"`)
-2. The same evidence concept appears in recorded, staging, continuity, resilience-stream, and policy-laboratory forms. Their proof strength needs one shared state vocabulary. (`index.html:513-544 "continuity-proof"`; `simulator.html:242 "fleet-evidence"`; `simulator.html:270 "policy-roundtrip-title"`; `simulator.html:309 "fault-replay"`; `simulator.html:331 "continuity-proof-title"`)
+2. The same evidence concept appears in recorded, staging, continuity, resilience-stream, and policy-laboratory forms. Their proof strength needs one shared state vocabulary. (`index.html:513-544 "continuity-proof"`; `simulator.html:241 "fleet-evidence"`; `simulator.html:268 "policy-roundtrip-title"`; `simulator.html:306 "fault-replay"`; `simulator.html:326 "continuity-proof-title"`)
 3. Public independent producer regeneration still requires access to the private producer revision or a future public mirror or reviewable source bundle. ([[bounder:seams/evidence-provenance]])
 4. Internal guidance previously described the source as having no build system, while release acceptance actually depends on an allowlisted build. (`README.md:127-130 "assembles the exact GitHub Pages payload"`; `scripts/build-site.mjs:10-19 "canonicalPublicPaths"`)
 
@@ -126,7 +126,7 @@ This subsystem is working when an agent can identify a page, runtime, evidence m
 ## Provenance
 
 - Sources consulted: `README.md`, `SECURITY.md`, `CNAME`, `index.html`, `simulator.html`, `styles.css`, runtime JavaScript modules, `scripts/build-site.mjs`, `scripts/generate-release-manifest.js`, `scripts/generate-release-manifest-v2.mjs`, `playwright.config.js`, `.github/workflows/deploy-pages.yml`, `tests/site-quality.test.js`, `tests/page-security.test.js`
-- Last verified against sources: 2026-09-07
+- Last verified against sources: 2026-12-24
 
 ## See Also
 

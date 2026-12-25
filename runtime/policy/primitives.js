@@ -117,7 +117,9 @@ export const snapshotJSON = (value, label = "value", depth = 0, ancestors = new 
       throw new Error(`${label} contains unsupported array properties`);
     }
     const expectedKeys = isArray ? value.length : keys.length;
-    const dataKeys = keys.filter((key) => key !== "length");
+    // Only an array owns "length" by nature. On an object it is a member like any other: dropping
+    // it here would hide an undeclared field from the exact-key checks that follow.
+    const dataKeys = isArray ? keys.filter((key) => key !== "length") : keys;
     if (isArray && dataKeys.length !== expectedKeys) throw new Error(`${label} contains a sparse array`);
     for (const key of dataKeys) {
       const descriptor = Object.getOwnPropertyDescriptor(value, key);

@@ -172,3 +172,10 @@ Boundary: presentation media and release metadata only; no evidence schema, cont
 ## [2026-12-18] Recorded altitude check
 
 Recorded the homepage link to the altitude scenario in [[bounder:systems/site-architecture]]. Refreshed release citations for the 1.2.14 candidate and the 1.2.13 seal (`CHANGELOG.md:3-11`).
+
+## [2026-12-24] update | Site, simulator and 3D town audit; 1.2.16 source candidate
+Updated: systems/site-architecture, systems/system-architecture, systems/runtime-observability, flows/agent-operating-loop, seams/evidence-provenance, index, generated/task-routes
+Recorded: the continuity feed's current host, cadence and cycle time; when the simulator counts a stage as drawn; when Fault replay opens, closes and ends the guided tour; what the panel names as its source when the browser drops the WebGL context; how the build pairs the film with its captions; `check:live --full` comparing the served homepage with this checkout's; 1.2.15 as published without a manifest and 1.2.16 as the unsealed source candidate.
+Corrected: the 2026-09-26 integration entry says `continuity-evidence.js` consumes `runtime/json/strict-json.js`. It imports `runtime/json/policy-json.js`; only `tests/guardian-fleet-observability.test.js` imports `strict-json.js`.
+Repointed citations into `index.html`, `simulator.html`, `simulator/controller.js`, `simulator-fallback.js`, `tests/policy-roundtrip.test.js` and `CHANGELOG.md` that these edits moved.
+Boundary: presentation, browser verification and tooling only. No recorded evidence, schema or authority rule changed. Nothing is sealed or tagged: 1.2.16 is published without a manifest, as 1.2.15 was.

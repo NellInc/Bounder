@@ -128,6 +128,7 @@ button, a {
 }
 
 .intro,
+.explainer,
 .applications,
 .continuity,
 .principles,
@@ -303,6 +304,11 @@ a[target="_blank"]::after {
   content: " (opens in a new tab)";
 }
 
+/* The sans face has no ↗ and borrows an oversized one, so the arrow is always the mono glyph. */
+a[target="_blank"] > span[aria-hidden="true"] {
+  font-family: var(--font-mono);
+}
+
 .header-nav {
   display: flex;
   gap: 1.75rem;
@@ -336,9 +342,11 @@ a[target="_blank"]::after {
   transition: transform 180ms ease;
 }
 
-.header-nav a:hover::after {
-  transform: scaleX(1);
-  transform-origin: left;
+@media (hover: hover) {
+  .header-nav a:hover::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
 }
 
 .hero {
@@ -509,7 +517,8 @@ a[target="_blank"]::after {
 
 .hero h1 {
   max-width: 900px;
-  margin: 1.1rem 0 1.4rem;
+  /* The gap grows with the type, so the descenders of "point" never reach the summary. */
+  margin: 1.1rem 0 max(1.4rem, 0.27em);
   font-size: clamp(4rem, 9.3vw, 8.7rem);
   font-family: var(--font-display);
   font-weight: 760;
@@ -617,14 +626,6 @@ a[target="_blank"]::after {
   .text-link:hover {
     color: var(--signal);
   }
-
-  .text-link.dark:hover {
-    color: var(--safety);
-  }
-}
-
-.text-link.dark {
-  color: var(--ink);
 }
 
 .section {
@@ -647,8 +648,9 @@ a[target="_blank"]::after {
   height: auto;
   aspect-ratio: 16 / 9;
   background: var(--ink);
-  border: 1px solid var(--line-strong);
-  box-shadow: var(--shadow-frame);
+  /* The hairline is a shadow, not a border: a border shrinks the box off 16:9 and leaves a
+     dark sliver down each side of the picture. */
+  box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-frame);
   color-scheme: dark;
 }
 
@@ -782,7 +784,7 @@ a[target="_blank"]::after {
   padding: 1.45rem 1.5rem 1.55rem;
   background: var(--paper-card);
   border: 1px solid var(--line);
-  border-top: 3px solid var(--safety);
+  border-top: 2px solid var(--safety);
 }
 
 .status-block strong {
@@ -851,18 +853,19 @@ a[target="_blank"]::after {
    The wedge states it literally; the column taper repeats it structurally. */
 .authority-wedge {
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.9rem;
   align-items: center;
-  justify-content: space-between;
   height: 52px;
   margin-bottom: 2.75rem;
 }
 
-/* Tapers to a point, and stops clear of the end label rather than running under it. */
+/* Tapers to a point that meets the end label, whatever the width of either. */
 .authority-wedge::before {
-  position: absolute;
-  inset: 0 26% 0 0;
-  background: linear-gradient(90deg, var(--signal) 0%, rgba(168, 203, 103, 0.3) 100%);
+  grid-area: 1 / 1;
+  align-self: stretch;
+  background: linear-gradient(90deg, var(--signal) 0%, rgba(168, 203, 103, 0.5) 100%);
   clip-path: polygon(0 0, 100% 50%, 0 100%);
   content: "";
 }
@@ -880,10 +883,12 @@ a[target="_blank"]::after {
 
 /* Inset from the wedge's blunt edge so the label sits inside the shape, not on its border. */
 .wedge-start {
+  grid-area: 1 / 1;
   padding-left: 0.9rem;
 }
 
 .wedge-end {
+  grid-area: 1 / 2;
   color: rgba(255, 255, 255, 0.75);
 }
 
@@ -951,6 +956,10 @@ a[target="_blank"]::after {
   color: rgba(255, 255, 255, 0.72);
   font-size: 0.94rem;
   line-height: 1.6;
+}
+
+.architecture-flow p + p {
+  margin-top: 0.8rem;
 }
 
 .principle-grid {
@@ -1066,10 +1075,6 @@ a[target="_blank"]::after {
 
 .continuity[data-state="verified"] .continuity-state::before {
   background: var(--ink);
-}
-
-.continuity[data-state="unavailable"] .continuity-state::before {
-  background: var(--safety);
 }
 
 /* Only verified live evidence earns the heavy display figures. Every other state
@@ -1302,7 +1307,7 @@ a[target="_blank"]::after {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 0.82fr);
   gap: clamp(2rem, 6vw, 5rem);
-  align-items: end;
+  align-items: baseline;
   /* No bottom rule: the application list below opens with its own. */
   margin: 3rem 0 2.25rem;
   padding: clamp(1.75rem, 3.5vw, 2.6rem);
@@ -1454,9 +1459,10 @@ a[target="_blank"]::after {
 
 .site-footer {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: 1fr auto;
   gap: 2rem;
   align-items: center;
+  justify-items: start;
   padding: 2rem max(1.5rem, calc((100vw - var(--content)) / 2));
   color: white;
   background: var(--ink);
@@ -1487,6 +1493,7 @@ a[target="_blank"]::after {
 
 .copyright {
   grid-column: 1 / -1;
+  justify-self: stretch;
   padding-top: 1.2rem;
   border-top: 1px solid var(--line-light);
 }
@@ -1505,6 +1512,11 @@ a[target="_blank"]::after {
   position: relative;
   color: var(--ink);
   border-bottom-color: var(--line);
+}
+
+/* Interior headers have a light surface; retain the canonical wordmark contrast. */
+.interior-page:not(.simulator-page) .site-header .brand-lockup {
+  background: var(--ink);
 }
 
 .interior-page .header-nav a::after {
@@ -1726,10 +1738,12 @@ a[target="_blank"]::after {
   border-color: var(--ink);
 }
 
-.button-dark:hover {
-  color: var(--ink);
-  background: var(--signal);
-  border-color: var(--ink);
+@media (hover: hover) {
+  .button-dark:hover {
+    color: var(--ink);
+    background: var(--signal);
+    border-color: var(--ink);
+  }
 }
 
 /* The hosted route is a fallback, so it reads as secondary beside the main action. */
@@ -1739,8 +1753,10 @@ a[target="_blank"]::after {
   border-color: var(--ink);
 }
 
-.button-quiet:hover {
-  background: var(--paper);
+@media (hover: hover) {
+  .button-quiet:hover {
+    background: var(--paper);
+  }
 }
 
 .form-actions {
@@ -1761,6 +1777,11 @@ a[target="_blank"]::after {
 .form-notice p {
   margin: 0.25rem 0 0;
   color: rgba(255, 255, 255, 0.72);
+}
+
+/* The notice is dark but its own ring falls on the paper around it. */
+.form-notice:focus-visible {
+  outline-color: var(--ink);
 }
 
 /* A failed send must not wear the success colour. */
@@ -1881,6 +1902,48 @@ a[target="_blank"]::after {
   line-height: 1.5;
 }
 
+/* Touch targets: 44px for a finger, without loosening the rows a mouse uses. */
+@media (pointer: coarse) {
+  .header-nav a,
+  .secondary-nav a,
+  .continuity-links a,
+  .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .header-nav a::after {
+    bottom: 0.55rem;
+  }
+
+  /* The wordmark keeps its drawn size; only the area that answers a finger grows. The header's
+     links come later in the page, so they stay on top where the two areas meet. */
+  .wordmark {
+    position: relative;
+  }
+
+  .wordmark::before {
+    position: absolute;
+    inset: calc((100% - 44px) / 2) 0;
+    content: "";
+  }
+
+  .continuity-links {
+    gap: 0;
+  }
+
+  .form-consent input {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .form-consent label {
+    min-height: 44px;
+    margin-bottom: 0;
+  }
+}
+
 /* No negative space beside the headline below desktop widths: scaled to fit, the interlock's
    labels shrank to 7-9px and crowded the summary. The photograph carries the hero. */
 @media (max-width: 1023px) {
@@ -1936,6 +1999,17 @@ a[target="_blank"]::after {
   .policy-aside {
     position: static;
   }
+
+  .contact-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .contact-form-wrap {
+    padding-top: 3rem;
+    padding-left: 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
 }
 
 /* Five figures are too many for one row on a tablet: three, then the decisions and the
@@ -1965,15 +2039,26 @@ a[target="_blank"]::after {
   initial-value: 0px;
 }
 
+@property --nav-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 @keyframes nav-fade-start {
   0% { --nav-fade-start: 0px; }
   12%, 100% { --nav-fade-start: 2.5rem; }
 }
 
+@keyframes nav-fade-end {
+  0%, 88% { --nav-fade-end: 2.5rem; }
+  100% { --nav-fade-end: 0px; }
+}
+
 @media (max-width: 680px) {
-  /* Two rows on every page: the wordmark, then the links in one row beneath it. Compact
-     spacing fits all five links cleanly on standard 390px phones; narrower widths scroll
-     sideways with scroll-padding and edge fades instead of slicing a word mid-letter. */
+  /* Two rows on every page: the wordmark, then the links in one row beneath it. The row runs
+     to the screen edge, which fits all five links on a 390px phone; narrower widths scroll
+     sideways and fade at whichever end holds more, instead of slicing a word mid-letter. */
   .site-header {
     flex-direction: column;
     align-items: stretch;
@@ -1985,7 +2070,8 @@ a[target="_blank"]::after {
     display: flex;
     flex-wrap: nowrap;
     gap: 0 0.55rem;
-    padding-right: 0;
+    margin-right: -1.5rem;
+    padding-right: 0.5rem;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-padding-inline: 1rem;
@@ -1996,10 +2082,10 @@ a[target="_blank"]::after {
   /* Fade edges only when the nav actually scrolls on narrow viewports (e.g. 320px). */
   @supports (animation-timeline: scroll()) {
     .header-nav {
-      mask-image: linear-gradient(90deg, transparent 0, #000 var(--nav-fade-start), #000 100%);
-      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--nav-fade-start), #000 100%);
-      animation: nav-fade-start linear both;
-      animation-timeline: scroll(self inline);
+      mask-image: linear-gradient(90deg, transparent 0, #000 var(--nav-fade-start), #000 calc(100% - var(--nav-fade-end)), transparent 100%);
+      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--nav-fade-start), #000 calc(100% - var(--nav-fade-end)), transparent 100%);
+      animation: nav-fade-start linear both, nav-fade-end linear both;
+      animation-timeline: scroll(self inline), scroll(self inline);
     }
   }
 
@@ -2013,7 +2099,7 @@ a[target="_blank"]::after {
     align-items: center;
     justify-content: flex-start;
     min-height: 44px;
-    font-size: 0.61rem;
+    font-size: 0.6875rem;
     letter-spacing: 0.02em;
   }
 
@@ -2059,16 +2145,10 @@ a[target="_blank"]::after {
     -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, transparent 65%);
   }
 
-  /* Narrow columns leave the tip crowding the end label, so pull the wedge back further. */
-  .authority-wedge::before {
-    inset: 0 38% 0 0;
-  }
-
   .hero h1 {
     /* 18vw keeps "Trust, at the" on one line down to 320px; balance is the safety net
        for wider fallback faces, which would otherwise orphan "the". */
     font-size: clamp(3.2rem, 18vw, 6rem);
-    text-wrap: balance;
   }
 
   .hero-actions,
@@ -2173,16 +2253,6 @@ a[target="_blank"]::after {
     grid-template-columns: 1fr;
   }
 
-  .contact-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .contact-form-wrap {
-    padding-top: 3rem;
-    padding-left: 0;
-    border-top: 1px solid var(--line);
-    border-left: 0;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2228,11 +2298,21 @@ a[target="_blank"]::after {
   .continuity[data-state] .continuity-state::before,
   .continuity-recorded-caption::before,
   .fleet-source::before,
-  .stage-legend i,
   .continuity-rail i,
   .policy-roundtrip-steps i {
     forced-color-adjust: none;
     background: CanvasText;
+  }
+
+  /* The photograph behind the home header stays dark in every theme. The browser puts a plate
+     behind text there; the masked wordmark needs its own. */
+  .site-header .wordmark {
+    background: Canvas;
+  }
+
+  /* A swatch only works as a key in the colour the scene uses, so these keep their own. */
+  .stage-legend i {
+    forced-color-adjust: none;
   }
 }
 
@@ -2257,12 +2337,19 @@ a[target="_blank"]::after {
   }
 
   .explainer-transcript-copy {
-    display: block;
     color: black;
   }
 
-  /* The scroll reveal never runs for content the printer lays out off screen. */
-  [data-reveal] {
+  /* Paper cannot be clicked open, so a closed transcript prints in full. */
+  .explainer-transcript::details-content {
+    block-size: auto;
+    content-visibility: visible;
+  }
+
+  /* The scroll reveal never runs for content the printer lays out off screen, and the grid
+     groups hide their cards as well as themselves. */
+  [data-reveal],
+  [data-reveal] > * {
     opacity: 1 !important;
     transform: none !important;
   }
@@ -2282,8 +2369,15 @@ a[target="_blank"]::after {
     padding: 0;
   }
 
-  .hero-content {
-    margin: 0;
+  /* The page margin is the only inset, so every section starts on the same edge. */
+  .section,
+  .home-simulator,
+  .hero-content,
+  .interior-main {
+    width: auto;
+    max-width: none;
+    margin-inline: 0;
+    padding-inline: 0;
   }
 
   .hero *,
@@ -2350,8 +2444,5 @@ a[target="_blank"]::after {
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }
 }
-
-/* Interior headers have a light surface; retain the canonical wordmark contrast. */
-.interior-page:not(.simulator-page) .site-header .brand-lockup { background: var(--ink); }
 
 [data-hosted-submit][hidden] { display: none; }

@@ -484,10 +484,15 @@ test("visitor-facing copy names the recorded receipt one way, without bare 'Go r
 
 const readExplainer = (path) => readFile(new URL(`../${path}`, import.meta.url));
 
-test("the published explainer preserves the accepted v2 master", async () => {
-  const bytes = await readExplainer("assets/video/bounder-explainer-v2.mp4");
-  assert.equal(bytes.byteLength, 29137355);
-  assert.equal(createHash("sha256").update(bytes).digest("hex"), "9d9cf1e71ab7122f4305faeeb77389e0dcb21a56b682a77be6a4cbeca8493632");
+test("the published explainers are the accepted v2 and v3 masters", async () => {
+  for (const [path, size, digest] of [
+    ["assets/video/bounder-explainer-v2.mp4", 29137355, "9d9cf1e71ab7122f4305faeeb77389e0dcb21a56b682a77be6a4cbeca8493632"],
+    ["assets/video/bounder-explainer-v3.mp4", 23550833, "bf22c7d3628da479e3d7d8b7e0d3abab8554c4f2725b03403e7683905c7377e4"]
+  ]) {
+    const bytes = await readExplainer(path);
+    assert.equal(bytes.byteLength, size, path);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), digest, path);
+  }
 });
 
 test("the homepage offers preloaded native playback, captions and the complete transcript", async () => {

@@ -3,7 +3,7 @@
 <!-- wiki:type = flow -->
 <!-- wiki:scope = bounder -->
 <!-- wiki:created = 2026-08-31 -->
-<!-- wiki:updated = 2026-12-18 -->
+<!-- wiki:updated = 2026-12-24 -->
 <!-- wiki:status = active -->
 
 ## Summary
@@ -88,7 +88,7 @@ Three further commit-A steps are enforced by gates rather than by habit. Commit 
 
 ### 7. Publish
 
-Push, deploy, tag, or change external systems only with explicit publication authority. Verify live bytes and behavior separately from local source proof. After an authorised deploy, `npm run check:live -- --url https://www.bounder.io --attempts 10` confirms that the site serves this checkout's `VERSION`; it is read-only and checks publication, not the continuity feed. (`scripts/check-live.mjs:6-10 "Read-only post-deployment observation"`; `README.md:125-126 "npm run check:live"`)
+Push, deploy, tag, or change external systems only with explicit publication authority. Verify live bytes and behavior separately from local source proof. After an authorised deploy, `npm run check:live -- --url https://www.bounder.io --full --attempts 10` confirms that the site serves this checkout's `VERSION` and homepage bytes; pages have changed on the live site without a new `VERSION`, which the version alone cannot show. It is read-only and checks publication, not the continuity feed. (`scripts/check-live.mjs:6-10 "Read-only post-deployment observation"`; `scripts/check-live.mjs:237-241 "Pages can change without a new VERSION"`; `README.md:125-126 "npm run check:live"`)
 
 ### 8. Accrete
 
@@ -119,7 +119,7 @@ Do not add a session diary. Git already records ordinary changes.
 | `npm run test:observability` | Runs deterministic heartbeat and Fleet state contracts and faults | Reference runtime-observability behavior |
 | `npm run benchmark:observability` | Checks 10,000-Guardian aggregation and payload budgets | Local reference observability cost only |
 | `npm run verify` | Runs canonical ordered phases and writes an ignored machine receipt | Candidate-specific local proof classes |
-| `npm run check:live` | Fetches the served `VERSION` from `--url` and compares it with this checkout's; read-only | Publication of this version at that URL, after an authorised deploy |
+| `npm run check:live` | Fetches the served `VERSION` from `--url` and compares it with this checkout's; `--full` adds the homepage's bytes and metadata, the simulator page, the 404 page and `security.txt`; read-only | Publication of this version at that URL, after an authorised deploy |
 
 The scripts and Playwright server configuration define these meanings. (`package.json:6-22 "release:manifest:v2"`; `package.json:23 "check:live"`; `playwright.config.js:19-26 "webServer"`)
 

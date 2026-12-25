@@ -7,7 +7,7 @@ This project is simulation-only. The contract is suitable for software integrati
 ## Authority flow
 
 1. Creed Space Fleet resolves organisation, team, mission, and device rules into a `creedspace-bounder-policy/v1` payload.
-2. Fleet signs the exact UTF-8 payload bytes in a `creedspace-bounder-envelope/v1` envelope. Consumers verify those bytes without parsing and reserializing them first.
+2. Fleet signs the exact UTF-8 payload bytes in a `creedspace-bounder-envelope/v1` envelope. Consumers verify those bytes without parsing and reserialising them first.
 3. The local Guardian checks the Ed25519 signature, trusted key identifier, subject binding, monotonic sequence, validity window, and policy schema.
 4. Bounder evaluates the requested action against the verified policy, current platform state, and fresh evidence.
 5. The device adapter receives only the bounded result and chooses the safest platform-specific command.
@@ -125,7 +125,7 @@ A malformed file, unsupported signature capability, failed signature, contract m
 
 The Guardian integration must retain monotonic sequence and checkpoint floors: replayed or older policy cannot replace newer accepted authority, and an invalid update cannot broaden the last verified unexpired policy. Browser file inspection does not install policy, persist a Guardian replay floor, or demonstrate restart durability. Verify those guarantees in the producer and target adapter separately.
 
-Selecting a JSON file reads its contents in the browser and does not upload it. The page may still fetch published reference evidence and its optional continuity feed. Local file inspection therefore describes the selected file's handling, not a promise that the whole page is network-free. The contact form is a separate Formspree submission channel.
+Selecting a JSON file reads its contents in the browser and does not upload it. The simulator page may still fetch published reference evidence from this site. Local file inspection therefore describes the selected file's handling, not a promise that the whole page is network-free. The contact form is a separate Formspree submission channel.
 
 ## Guardian and Fleet observability
 
@@ -153,9 +153,9 @@ aggregate counts and is emitted only from a complete, healthy 100-Guardian
 snapshot with one completed evaluation per Guardian, zero decision failures and
 no audit backlog. Its lease is the snapshot's, at most the 90-second heartbeat
 validity window. The deployed staging continuity feed is produced independently
-of this reference model and signs its own longer lease: on 26 September 2026 it
+of this reference model and signs its own longer lease: on 24 December 2026 it
 issued a proof about every five minutes, each with a 15-minute lease and a
-Fleet cycle of about 110 seconds. Browsers accept a signed lease of at most 30
+Fleet cycle of about 47 seconds. Browsers accept a signed lease of at most 30
 minutes. The reference state model and performance budgets are software
 integration proof; deployed Guardian timing, Fleet capacity, and physical
 safety remain unverified.

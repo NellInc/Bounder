@@ -13,6 +13,7 @@ import {
   canonicalPublicPaths,
   canonicalRoot,
   defaultFileSystem,
+  findCaptionPairs,
   findUiSmells,
   inspectMp4Media,
   inspectPublicTree,
@@ -1157,4 +1158,30 @@ test("the shipped MP4 integrity gate enforces faststart, non-empty media, video+
     root: fixture.root,
     snapshot: await inspectPublicTree({ root: fixture.root, publicPaths: ["public"] })
   });
+});
+
+test("a film is checked against the captions its page gives it, whatever they are called", async (t) => {
+  const player = (captions) => `<video controls>
+    <source src="film-v3.mp4" type="video/mp4"><track kind="captions" src="${captions}" srclang="en">
+  </video>`;
+  assert.deepEqual(findCaptionPairs("public/film.html", player("captions-v1.vtt")), [["public/film-v3.mp4", "public/captions-v1.vtt"]]);
+  assert.deepEqual(
+    findCaptionPairs("guides/film.html", '<video src="/a.mp4?v=3"><track src="../b.vtt"></video><video src="https://example.test/c.mp4"><track src="d.vtt"></video>'),
+    [["a.mp4", "b.vtt"]]
+  );
+
+  const fixture = await makeFixture();
+  t.after(() => fs.rm(fixture.base, { recursive: true, force: true }));
+  const publish = async (durationSec, captions = "captions-v1.vtt") => {
+    await fs.writeFile(join(fixture.root, "public", "film.html"), player(captions));
+    await fs.writeFile(join(fixture.root, "public", "film-v3.mp4"), makeSyntheticMp4({ durationSec, tracks: [["vide", durationSec], ["soun", durationSec]] }));
+    await validatePublishedAssets({ root: fixture.root, snapshot: await inspectPublicTree({ root: fixture.root, publicPaths: ["public"] }) });
+  };
+  await fs.writeFile(join(fixture.root, "public", "captions-v1.vtt"), "WEBVTT\n\n00:00:01.000 --> 00:01:55.000\nCaption line.\n");
+  await publish(120);
+  await assert.rejects(publish(40), /film-v3\.mp4: MP4 duration \(40\.00s\) is shorter than companion VTT end \(115\.00s\)/);
+  await assert.rejects(publish(120, "captions-v2.vtt"), /film\.html: captions public\/captions-v2\.vtt are not published/);
+
+  const site = await fs.readFile(join(canonicalRoot, "index.html"), "utf8");
+  assert.deepEqual(findCaptionPairs("index.html", site), [["assets/video/bounder-explainer-v3.mp4", "assets/video/bounder-explainer-v1.vtt"]]);
 });

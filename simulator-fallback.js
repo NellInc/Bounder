@@ -11,8 +11,9 @@ import {
 } from "./simulator-contracts.js";
 import { renderFleetRows, renderFleetSummary, showFleetUnavailable } from "./ui/fleet-view.js";
 import { markAffectedGuardians, renderContinuityProof, renderResilienceTimeline } from "./ui/resilience-view.js";
+import { disableKeepingFocus } from "./ui/focus.js";
 import { asSentence } from "./ui/text.js";
-import { glossAdapterOutput, glossReason, outcomeHeadline, stageBadge } from "./ui/receipt-copy.js";
+import { glossAdapterOutput, glossReason, outcomeHeadline, receiptSourceLabel, stageBadge } from "./ui/receipt-copy.js";
 
 // Must stay the first statement of the module body. Static imports evaluate before it, so
 // the mark proves every dependency loaded and this view began running; the bootstrap only
@@ -44,6 +45,8 @@ const resilienceActions = Object.fromEntries(
   [...root.querySelectorAll("[data-resilience-action]")].map((element) => [element.dataset.resilienceAction, element])
 );
 const continuityProof = root.querySelector("[data-continuity-proof]");
+const faultReplay = root.querySelector("#fault-replay");
+const sceneAnnouncer = root.querySelector("[data-scene-announcer]");
 const scenarioButtons = [...root.querySelectorAll("[data-scenario]")];
 const playButton = root.querySelector("[data-action='play']");
 const fleetButton = root.querySelector("[data-action='fleet']");
@@ -57,6 +60,8 @@ const resilienceRule = Object.freeze(Object.fromEntries(Object.entries(RESILIENC
 let bundle;
 let receiptsByScenario = new Map();
 let selectedScenario = "safe";
+// Set once the visitor chooses a scenario or a fault, so late-loading evidence never replaces it.
+let userSelectedScenario = false;
 let fleetEvidence;
 let fleetGuardianAliases = new Map();
 let resilienceMode = false;
@@ -92,8 +97,15 @@ const clearResilienceTimers = () => {
   resilienceGeneration += 1;
   for (const timer of resilienceTimers) window.clearTimeout(timer);
   resilienceTimers = [];
-  if (resilienceActions.pause) resilienceActions.pause.disabled = true;
+  if (resilienceActions.pause) disableKeepingFocus(resilienceActions.pause, resilienceActions.step);
   return resilienceGeneration;
+};
+
+// The transport acts on the chosen fault; with none chosen there is nothing for it to run.
+const armResilienceTransport = () => {
+  for (const control of [resilienceActions.run, resilienceActions.step, resilienceActions.reset, resilienceScrubber]) {
+    if (control) control.disabled = !selectedResilience;
+  }
 };
 
 const displayDeviceID = (id) => {
@@ -101,7 +113,10 @@ const displayDeviceID = (id) => {
   return alias && alias !== id ? `${alias} (recorded as ${id})` : id;
 };
 
+// As in the 3D view, fault replay is open while a fault is shown, so handing the receipt back to a
+// scenario closes it instead of leaving a fault's details beside another decision.
 const leaveResilienceMode = () => {
+  const faultWasShown = resilienceMode;
   clearResilienceTimers();
   resilienceMode = false;
   selectedResilience = undefined;
@@ -109,6 +124,8 @@ const leaveResilienceMode = () => {
   for (const button of resilienceScenarios?.querySelectorAll("button") ?? []) {
     button.setAttribute("aria-pressed", "false");
   }
+  armResilienceTransport();
+  if (faultWasShown && faultReplay) faultReplay.open = false;
 };
 
 const renderReceipt = (scenario, { revealButton = true } = {}) => {
@@ -116,7 +133,7 @@ const renderReceipt = (scenario, { revealButton = true } = {}) => {
   if (!receipt) return;
   selectedScenario = scenario;
   for (const button of scenarioButtons) button.setAttribute("aria-pressed", String(button.dataset.scenario === scenario));
-  receiptSource.textContent = "Recorded interlock receipt (Go engine) · accessible evidence view";
+  receiptSource.textContent = receiptSourceLabel(receipt, bundle.engine);
   // Same words as the 3D view: a plain stage label, the recorded code once in the receipt.
   phaseElement.textContent = stageBadge(receipt);
   statusCode.textContent = receipt.code;
@@ -129,7 +146,7 @@ const renderReceipt = (scenario, { revealButton = true } = {}) => {
   adapterOutput.textContent = glossAdapterOutput(receipt.adapter.output);
   receiptFields.reason.textContent = receipt.reason;
   receiptFields.adapter.textContent = receipt.adapter.output;
-  receiptFields.engine.textContent = bundle.engine;
+  receiptFields.engine.textContent = receipt.decision_source;
   receiptFields.signature.textContent = receipt.signature_verified ? "Recorded as verified by Go engine" : "Recorded verification failed";
   receiptFields.policy.textContent = receipt.policy_id;
   receiptFields.issuer.textContent = receipt.issuer;
@@ -160,7 +177,7 @@ const applyResilienceEvent = (event) => {
   renderResilienceTimeline(resilienceEvents, selectedResilience, resilienceCursor);
   renderContinuityProof(continuityProof, resilienceFields, selectedResilience, index);
   markAffectedGuardians(fleetNodes, event.device_id || selectedResilience.affected_device, fleetGuardianAliases);
-  receiptSource.textContent = "Fleet resilience evidence · accessible evidence view";
+  receiptSource.textContent = "Fleet resilience evidence";
   receiptFields.engine.textContent = RESILIENCE_RECEIPT_ENGINE;
   receiptFields.signature.textContent = FLEET_AUDIT_AUTHENTICATION.label;
   receiptFields.policy.textContent = fleetEvidence.policy_profile;
@@ -224,7 +241,7 @@ const resetResilience = () => {
     delete outcomeElement.dataset.outcome;
     reasonElement.textContent = selectedResilience.fault;
     adapterOutput.textContent = "No state change yet";
-    receiptSource.textContent = "Fleet resilience evidence · accessible evidence view";
+    receiptSource.textContent = "Fleet resilience evidence";
     receiptFields.engine.textContent = RESILIENCE_RECEIPT_ENGINE;
     receiptFields.signature.textContent = FLEET_AUDIT_AUTHENTICATION.label;
     receiptFields.policy.textContent = fleetEvidence.policy_profile;
@@ -252,7 +269,11 @@ const playResilienceLocally = () => {
     resilienceTimers.push(window.setTimeout(() => {
       if (generation !== resilienceGeneration || selectedResilience?.id !== scenarioID) return;
       applyResilienceEvent(event);
-      if (index === selectedResilience.events.length - 1) resilienceActions.pause.disabled = true;
+      if (index === selectedResilience.events.length - 1) {
+        // Nothing is pending any more, so hiding the page must not relabel a finished replay.
+        resilienceTimers = [];
+        disableKeepingFocus(resilienceActions.pause, resilienceActions.run);
+      }
     }, Math.max(0, event.at_ms - origin)));
   });
   resilienceActions.pause.disabled = pending === 0;
@@ -264,7 +285,7 @@ const selectResilienceScenario = (id) => {
   const scenario = fleetEvidence.resilience.scenarios.find((candidate) => candidate.id === id);
   if (!scenario) return;
   if (!resilienceMode) scenarioBeforeResilience = selectedScenario;
-  root.querySelector("#fault-replay").open = true;
+  faultReplay.open = true;
   clearResilienceTimers();
   resilienceMode = true;
   selectedResilience = scenario;
@@ -279,6 +300,7 @@ const selectResilienceScenario = (id) => {
   resilienceFields.response.textContent = scenario.safe_response;
   resilienceFields.proof.textContent = scenario.proof;
   resilienceScrubber.max = String(scenario.events[scenario.events.length - 1].at_ms);
+  armResilienceTransport();
   resetResilience();
 };
 
@@ -289,6 +311,7 @@ const failClosed = (message) => {
   phaseElement.textContent = "Evidence unavailable";
   statusCode.textContent = "fixture_unavailable";
   outcomeElement.textContent = "Unavailable";
+  delete outcomeElement.dataset.outcome;
   decisionCode.textContent = "fixture_unavailable";
   decisionCode.hidden = false;
   reasonElement.textContent = message;
@@ -304,6 +327,7 @@ const failClosed = (message) => {
     item.querySelector("strong").textContent = "UNAVAILABLE";
   }
 };
+const failReceiptsClosed = () => failClosed("The recorded interlock receipt bundle could not be loaded or validated. The simulation remains paused.");
 
 root.querySelector("[data-render-quality]").disabled = true;
 playButton.disabled = true;
@@ -313,6 +337,7 @@ for (const control of root.querySelectorAll("[data-resilience-action], [data-res
 for (const button of scenarioButtons) button.disabled = true;
 for (const button of scenarioButtons) {
   button.addEventListener("click", () => {
+    userSelectedScenario = true;
     leaveResilienceMode();
     renderReceipt(button.dataset.scenario);
     syncSelectionURL();
@@ -329,6 +354,8 @@ if (resilienceActions.pause) {
   resilienceActions.pause.addEventListener("click", () => {
     clearResilienceTimers();
     resilienceFields.transport.textContent = "Paused";
+    // A pause changes no decision, so the decision panel's announcements say nothing about it.
+    if (sceneAnnouncer) sceneAnnouncer.textContent = "Fault replay paused.";
   });
 }
 if (resilienceActions.step) {
@@ -371,7 +398,7 @@ try {
   // The raw error ("Failed to fetch", a validator path) is diagnostic, not a decision reason;
   // it goes to the console and the visitor reads the same sentence as the 3D view.
   console.error(error);
-  failClosed("The recorded interlock receipt bundle could not be loaded or validated. The simulation remains paused.");
+  failReceiptsClosed();
 }
 
 // Fleet evidence and deterministic fault replay are plain DOM, so this view renders both
@@ -405,7 +432,7 @@ const loadFleetEvidence = async () => {
       : new Map(fleetEvidence.devices.map((device) => [device.device_id, device.device_id]));
     renderFleetSummary(root, fleetEvidence);
     renderFleetRows(fleetNodes, fleetEvidence);
-    fleetSource.textContent = `${pilot.warning ? `${pilot.sourceLabel} · ${pilot.warning}` : pilot.sourceLabel} · accessible evidence view`;
+    fleetSource.textContent = pilot.warning ? `${pilot.sourceLabel} · ${pilot.warning}` : pilot.sourceLabel;
     fleetSource.dataset.source = pilot.source;
     stage.dataset.fleetGuardians = String(fleetEvidence.summary.devices);
     stage.dataset.fleetReady = "true";
@@ -415,7 +442,7 @@ const loadFleetEvidence = async () => {
       fleetGuardianAliases = new Map(resilienceEvidence.devices.map((device) => [device.device_id, device.device_id]));
       renderFleetSummary(root, fleetEvidence);
       renderFleetRows(fleetNodes, fleetEvidence);
-      fleetSource.textContent = "Recorded Fleet laboratory · 100-device pilot unavailable · accessible evidence view";
+      fleetSource.textContent = "Recorded Fleet laboratory · 100-Guardian pilot unavailable";
       fleetSource.dataset.source = "fallback";
       stage.dataset.fleetGuardians = String(fleetEvidence.summary.devices);
       stage.dataset.fleetReady = "true";
@@ -436,6 +463,7 @@ const loadFleetEvidence = async () => {
     button.setAttribute("aria-pressed", "false");
     button.textContent = scenario.name;
     button.addEventListener("click", () => {
+      userSelectedScenario = true;
       selectResilienceScenario(scenario.id);
       syncSelectionURL();
     });
@@ -443,26 +471,25 @@ const loadFleetEvidence = async () => {
   }
   resilienceScenarios.replaceChildren(fragment);
   resilienceLab.hidden = false;
-  for (const control of [resilienceActions.run, resilienceActions.step, resilienceActions.reset, resilienceScrubber]) {
-    if (control) control.disabled = false;
-  }
-  if (resilienceActions.pause) resilienceActions.pause.disabled = true;
 
-  const faultDisclosure = root.querySelector("#fault-replay");
-  faultDisclosure?.addEventListener("toggle", (event) => {
+  faultReplay?.addEventListener("toggle", (event) => {
     if (!fleetEvidence?.resilience) return;
     if (event.target.open && !resilienceMode) {
       selectResilienceScenario(selectedResilience?.id ?? fleetEvidence.resilience.scenarios[0].id);
+      syncSelectionURL();
     } else if (!event.target.open && resilienceMode) {
       leaveResilienceMode();
+      // Without receipts the panel returns to its fail-closed state, never the fault's last words.
       if (receiptsByScenario.size > 0) renderReceipt(scenarioBeforeResilience ?? "safe");
+      else failReceiptsClosed();
       syncSelectionURL();
     }
   });
 
+  if (userSelectedScenario) return;
   if (requestedResilience && fleetEvidence.resilience.scenarios.some(({ id }) => id === requestedResilience)) {
     selectResilienceScenario(requestedResilience);
-  } else if (faultDisclosure?.open) {
+  } else if (faultReplay?.open) {
     selectResilienceScenario(fleetEvidence.resilience.scenarios[0].id);
   }
 };

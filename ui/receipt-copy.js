@@ -34,7 +34,7 @@ const FLEET_REASONS = Object.freeze({
 
 // Exact recorded strings mapped to plain en-GB wording. Matching is exact on purpose.
 const ADAPTER_GLOSSES = Object.freeze({
-  "LOITER authorized; fixture generation has no vehicle channel": "Loiter authorised. No command was sent: this recorded fixture has no vehicle link",
+  "LOITER authorized; fixture generation has no vehicle channel": "Loiter authorised. No command was sent: this recorded fixture has no vehicle link.",
   "Await authorized window": "Wait for the authorised operating window",
   "Hold pending current human authorization": "Hold pending current human authorisation",
   "No new adapter authority": "No new command authority",
@@ -55,6 +55,14 @@ const REASON_GLOSSES = Object.freeze({
 const text = (value) => String(value ?? "").trim();
 
 export const outcomeHeadline = (allowed) => (allowed ? OUTCOME_HEADLINES.allowed : OUTCOME_HEADLINES.held);
+
+// Who recorded the decision. A lost link is recorded by the vehicle adapter after the engine has
+// verified the policy, so it is never presented as the engine's own receipt.
+export const receiptSourceLabel = (receipt, engine) => (
+  receipt.decision_source === engine
+    ? "Recorded interlock receipt (Go engine)"
+    : "Recorded adapter receipt after Go engine verification"
+);
 
 export const stageBadge = (receipt) => {
   const outcome = receipt?.allowed ? "Allowed" : "Held";

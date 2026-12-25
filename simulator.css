@@ -43,6 +43,14 @@
   --focus-ring: var(--signal);
   height: auto;
   min-height: 0;
+  overflow: hidden;
+}
+
+/* The drone sits left of centre in the photograph, where this short hero sets its headline.
+   Mirrored and lifted, the whole aircraft hovers clear of the words. */
+.simulator-page .hero-image {
+  object-position: center 10%;
+  transform: scaleX(-1);
 }
 
 .simulator-page .hero-content {
@@ -87,13 +95,6 @@
   font-family: var(--font-sans);
   font-size: 1.15rem;
   line-height: 1.4;
-}
-
-.workbench-summary {
-  max-width: 680px;
-  margin: 0.35rem 0 0;
-  color: var(--ink-soft);
-  font-size: 1rem;
 }
 
 .workbench-actions {
@@ -169,14 +170,14 @@
   box-shadow: inset 0 3px 0 var(--signal);
 }
 
-/* Guided tour */
+/* Guided tour. The card sits directly above the stage, so a step and its scene share the window. */
 .operator-tour {
   --focus-ring: var(--ink);
   display: grid;
   grid-template-columns: minmax(110px, 0.22fr) minmax(0, 1fr) auto;
   gap: clamp(1.25rem, 3vw, 3rem);
   align-items: center;
-  margin: 1rem 0 0;
+  margin: 0 0 1rem;
   padding: 1.75rem 2rem;
   color: var(--ink);
   background: linear-gradient(135deg, #dcf1ab 0%, #cce88f 100%);
@@ -383,6 +384,7 @@
 }
 
 .scenario-more fieldset + fieldset {
+  margin-top: 0;
   border-top: 0;
 }
 
@@ -420,7 +422,16 @@
 }
 
 .scene-column {
+  container: scene / inline-size;
   min-width: 0;
+}
+
+/* The scene stays in view beside an opened receipt, on windows tall enough to hold it whole. */
+@media (min-width: 761px) and (min-height: 760px) {
+  .scene-column {
+    position: sticky;
+    top: 1rem;
+  }
 }
 
 /* The legend is sized by the stage, not the viewport (see the container queries below), so it
@@ -495,20 +506,9 @@
   font-weight: 700;
 }
 
-.stage-status code {
-  color: var(--signal);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-}
-
-.stage-legend {
+.stage-legend,
+.stage-keys {
   position: absolute;
-  right: 0.9rem;
-  bottom: 0.9rem;
-  left: 0.9rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1.05rem;
   padding: 0.55rem 0.85rem;
   color: rgba(255, 255, 255, 0.86);
   background: rgba(17, 19, 15, 0.82);
@@ -520,13 +520,32 @@
   backdrop-filter: blur(10px);
 }
 
+/* The legend is only as wide as its entries, so it covers no more of the town than it must. */
+.stage-legend {
+  bottom: 0.9rem;
+  left: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.05rem;
+  max-width: calc(100% - 1.8rem);
+}
+
 .stage-legend span {
   display: inline-flex;
   gap: 0.45rem;
   align-items: center;
 }
 
-.stage-legend kbd {
+/* The scene's keys appear while the scene has focus, which is the only time they work, and
+   only on a stage wide enough to hold them beside the status chip. */
+.stage-keys {
+  top: 0.9rem;
+  right: 0.9rem;
+  display: none;
+}
+
+.stage-keys kbd {
+  margin-left: 0.7rem;
   padding: 0.1rem 0.3rem;
   color: var(--ink);
   background: var(--signal);
@@ -547,20 +566,8 @@
 .legend-boundary { background: var(--safety); }
 .legend-bounder { background: var(--signal); }
 
-/* The keyboard hint needs a wide stage; the selector outranks `.stage-legend span`. */
-.stage-legend .legend-explore {
-  display: none;
-  padding-left: 0.8rem;
-  color: white;
-  border-left: 1px solid var(--line-light);
-}
-
-/* With the Fleet entry the row is full, so the hint takes its own row rather than wrapping
-   with its divider stranded at the start of the line. */
-.stage-legend:has(.legend-fleet) .legend-explore {
-  flex-basis: 100%;
-  padding-left: 0;
-  border-left: 0;
+.stage-keys kbd:first-child {
+  margin-left: 0;
 }
 
 .webgl-fallback {
@@ -745,6 +752,11 @@
   color: var(--ink-soft);
   font-size: 0.8rem;
   line-height: 1.5;
+}
+
+/* The caption carries the key only when the stage is too narrow for its legend. */
+.scene-caption [data-scene-key] {
+  display: none;
 }
 
 /* Without a renderer the text view stands in for the scene: camera controls, the detail
@@ -1020,9 +1032,6 @@
 .evidence-disclosure > summary {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1rem;
-  align-items: baseline;
   padding: 1.45rem 2.5rem 1.45rem 0;
   list-style: none;
   cursor: pointer;
@@ -1063,18 +1072,10 @@
 }
 
 .evidence-disclosure > summary strong {
-  margin-right: 0.25rem;
   font-family: var(--font-display);
   font-size: 1.45rem;
   letter-spacing: -0.015em;
   line-height: 1.1;
-}
-
-.evidence-disclosure > summary span {
-  color: #b8c1b0;
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  letter-spacing: 0.02em;
 }
 
 .evidence-disclosure > section {
@@ -1124,8 +1125,8 @@
 
 .fleet-control-panel {
   display: grid;
-  grid-template-columns: minmax(220px, 0.8fr) minmax(430px, 1.2fr);
-  gap: 1.1rem 2rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1rem;
   background: var(--surface-dark-3);
   transition: var(--t-surface);
 }
@@ -1136,19 +1137,10 @@
   border-color: var(--signal);
 }
 
-.fleet-control-panel > div:first-child strong {
-  display: block;
-  max-width: 390px;
-  font-family: var(--font-display);
-  font-size: clamp(1.15rem, 2vw, 1.65rem);
-  line-height: 1.3;
-}
-
 .fleet-source {
   display: inline-flex;
   gap: 0.4rem;
   align-items: center;
-  margin-top: 0.75rem;
   padding: 0.34rem 0.55rem;
   color: rgba(255, 255, 255, 0.68);
   border: 1px solid var(--line-light);
@@ -1172,7 +1164,7 @@
 }
 
 .fleet-source[data-source="recorded"]::before {
-  background: #8bd4e6;
+  background: var(--friendly);
 }
 
 .fleet-metrics {
@@ -1214,7 +1206,6 @@
 
 .fleet-filters {
   display: grid;
-  grid-column: 1 / -1;
   grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto;
   gap: 1rem;
   align-items: end;
@@ -1276,8 +1267,8 @@
 }
 
 [data-fleet-count],
-.fleet-reading-note {
-  grid-column: 1 / -1;
+.fleet-reading-note,
+.fleet-evidence-caveat {
   max-width: 70ch;
   margin: 0;
   color: #b8c1b0;
@@ -1285,8 +1276,6 @@
 }
 
 .fleet-nodes {
-  display: block;
-  grid-column: 1 / -1;
   max-height: 32rem;
   overflow-y: auto;
   border-top: 1px solid var(--line-light);
@@ -1387,7 +1376,6 @@
 }
 
 .fleet-contract-links {
-  grid-column: 1 / -1;
   margin: 0;
   color: rgba(255, 255, 255, 0.56);
   font-family: var(--font-mono);
@@ -1410,16 +1398,10 @@
   align-items: start;
 }
 
-.policy-roundtrip-heading strong {
-  display: block;
-  font-family: var(--font-display);
-  font-size: clamp(1.25rem, 2vw, 1.8rem);
-  line-height: 1.35;
-}
-
-.policy-roundtrip-heading p {
-  max-width: 56ch;
-  margin: 0.55rem 0 0;
+.policy-roundtrip-heading p,
+.resilience-heading p {
+  max-width: 72ch;
+  margin: 0;
   color: rgba(255, 255, 255, 0.72);
   font-size: 0.875rem;
 }
@@ -1454,6 +1436,12 @@
   color: var(--ink);
   background: var(--signal);
   border-color: var(--signal);
+}
+
+/* The file input itself is clipped out of sight, so its label wears the keyboard ring. */
+.policy-file-control:has(input:focus-visible) {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 4px;
 }
 
 @media (hover: hover) {
@@ -1505,7 +1493,7 @@
 }
 
 .policy-roundtrip-status[data-state="working"] {
-  border-left-color: #8bd4e6;
+  border-left-color: var(--friendly);
 }
 
 .policy-roundtrip-status[data-state="verified"] {
@@ -1517,8 +1505,10 @@
   border-left-color: var(--safety);
 }
 
-/* A browser that cannot run the check has judged nothing: neutral, dashed, never the rejection red. */
-.policy-roundtrip-status[data-state="unsupported"] {
+/* A browser that cannot run the check, or a file that never arrived, has judged nothing:
+   neutral, dashed, never the rejection red. */
+.policy-roundtrip-status[data-state="unsupported"],
+.policy-roundtrip-status[data-reason="unavailable"] {
   border-left-style: dashed;
   border-left-color: var(--caution);
 }
@@ -1628,7 +1618,6 @@
 }
 
 .policy-roundtrip-note {
-  max-width: 72ch;
   margin: 0.85rem 0 0;
   color: rgba(255, 255, 255, 0.7);
   font-size: 0.875rem;
@@ -1652,19 +1641,6 @@
   gap: 2rem;
   align-items: flex-start;
   justify-content: space-between;
-}
-
-.resilience-heading strong {
-  display: block;
-  font-family: var(--font-display);
-  font-size: clamp(1.25rem, 2vw, 1.8rem);
-}
-
-.resilience-heading p {
-  max-width: 760px;
-  margin: 0.55rem 0 0;
-  color: rgba(255, 255, 255, 0.58);
-  font-size: 0.82rem;
 }
 
 .resilience-download {
@@ -1753,7 +1729,6 @@
   border-right: 1px solid var(--line-light);
 }
 
-.resilience-detail > span,
 .resilience-detail dt,
 .resilience-scrubber > span {
   color: rgba(255, 255, 255, 0.58);
@@ -1765,7 +1740,6 @@
 
 .resilience-detail > strong {
   display: block;
-  margin-top: 0.4rem;
   font-size: 1.05rem;
 }
 
@@ -1801,10 +1775,6 @@
 }
 
 .continuity-proof {
-  /* styles.css gives the home-page .continuity-proof block a two-column grid;
-     this panel shares the name but not the component, so reset the display. */
-  display: block;
-  grid-template-columns: none;
   margin-top: 1rem;
   padding: 0.8rem;
   border: 1px solid color-mix(in srgb, var(--signal) 24%, transparent);
@@ -1949,6 +1919,7 @@
 .resilience-scrubber output {
   color: white;
   font-variant-numeric: tabular-nums;
+  text-transform: none;
 }
 
 .resilience-scrubber input {
@@ -2104,13 +2075,14 @@
   font-size: 0.9rem;
 }
 
-/* Home-page embed: only the workbench, inset evenly on both sides. */
+/* Home-page embed: only the workbench, with all its controls, inset evenly on both sides. */
 .simulator-embed body {
   --focus-ring: var(--signal);
   background: var(--ink);
 }
 
 .simulator-embed .hero,
+.simulator-embed .skip-link,
 .simulator-embed .site-header,
 .simulator-embed .rules-context,
 .simulator-embed .site-footer {
@@ -2126,12 +2098,7 @@
 }
 
 .simulator-embed .workbench-heading {
-  justify-content: flex-end;
   padding: 1rem 0;
-}
-
-.simulator-embed .workbench-heading > div {
-  display: none;
 }
 
 .simulator-embed .scenario-controls {
@@ -2155,6 +2122,8 @@
 }
 
 @media (max-width: 960px) {
+  .resilience-console { grid-template-columns: minmax(0, 1fr); }
+  .resilience-detail { border-right: 0; border-bottom: 1px solid var(--line-light); }
   .policy-roundtrip-actions { flex-wrap: wrap; }
   .policy-roundtrip-steps,
   .policy-roundtrip-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2162,10 +2131,7 @@
 
 @media (max-width: 760px) {
   .workbench-heading,
-  .fleet-control-panel,
-  .resilience-console,
   .policy-roundtrip-heading { grid-template-columns: 1fr; }
-  .resilience-detail { border-right: 0; border-bottom: 1px solid var(--line-light); }
   .simulator-grid { grid-template-columns: minmax(0, 1fr); }
   .simulator-stage { aspect-ratio: 4 / 3; }
   .scene-toolbar label { margin-left: 0; }
@@ -2174,16 +2140,16 @@
   .scenario-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scenario-quick .scenario-button:nth-child(odd) { border-left: 1px solid var(--line); }
   .scenario-quick .scenario-button:nth-child(n + 3) { border-top: 0; }
-  .evidence-disclosure > summary span { display: block; flex-basis: 100%; padding-top: 0.2rem; }
 }
 
 @media (max-width: 680px) {
-  .simulator-page .site-header { flex-direction: column; gap: 0.2rem; padding: 1rem 1.5rem 0.25rem; }
-  /* The one-row mobile nav inherits its compact sizing from styles.css. */
-  .simulator-page .header-nav a { justify-content: flex-start; }
+  .simulator-page .site-header { padding: 1rem 1.5rem 0.25rem; }
   .simulator-page .hero-content { margin-top: 0; padding-block: 3rem; }
-  .workbench-actions { width: 100%; align-items: stretch; }
-  .workbench-actions .sim-control { flex: 1; }
+  /* The headline takes the full width here, so the crop drops the drone and keeps the skyline
+     below it. */
+  .simulator-page .hero-image { inset: auto 0 0; height: 150%; object-position: center bottom; }
+  .workbench-actions { width: 100%; }
+  .workbench-actions .sim-control { flex: 1 1 auto; }
   /* A compact card, so a phone shows the step, its controls and the stage it describes together. */
   .operator-tour { grid-template-columns: 1fr; gap: 0.75rem; padding: 1rem; }
   .operator-tour-progress span { margin-bottom: 0.4rem; }
@@ -2215,7 +2181,8 @@
 }
 
 @media (max-width: 420px) {
-  .sim-control { padding: 0.65rem 0.7rem; }
+  .workbench-actions { gap: 0.35rem; }
+  .sim-control { padding: 0.65rem 0.5rem; font-size: 0.7rem; }
   .scenario-button { padding: 0.65rem; font-size: 0.85rem; }
   .resilience-detail dl div { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   /* One event per row, so each recorded code stays whole on a phone. */
@@ -2226,15 +2193,17 @@
   .fleet-filters { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Stage-sized legend: the keyboard hint on a wide stage, one compact row on a narrow one, and
+/* Stage-sized overlays: the scene's keys on a wide stage, a compact legend on a narrow one, and
    on the narrowest the caption below the scene carries the key. */
-@container stage (min-width: 880px) {
-  .stage-legend .legend-explore { display: inline-flex; }
+@container stage (min-width: 640px) {
+  @media (hover: hover) {
+    .simulator-stage.is-ready canvas:focus ~ .stage-keys { display: block; }
+  }
 }
 
 @container stage (max-width: 700px) {
   /* Bounded by the stage and free to wrap between entries, so the Fleet count is never clipped. */
-  .stage-legend { right: 0.5rem; bottom: 0.5rem; left: 0.5rem; flex-wrap: wrap; row-gap: 0.25rem; column-gap: 0.75rem; padding: 0.35rem 0.55rem; font-size: 0.65rem; }
+  .stage-legend { bottom: 0.5rem; left: 0.5rem; max-width: calc(100% - 1rem); row-gap: 0.25rem; column-gap: 0.75rem; padding: 0.35rem 0.55rem; font-size: 0.65rem; }
   .stage-legend span { gap: 0.35rem; white-space: nowrap; }
   .stage-legend i { width: 12px; }
 }
@@ -2243,28 +2212,60 @@
   .stage-legend { display: none; }
 }
 
+/* The same width as above, measured outside the stage's two 1px borders. */
+@container scene (max-width: 421px) {
+  .scene-caption [data-scene-key] { display: inline; }
+}
+
 @media (hover: hover) {
   .fleet-node summary:hover { background: rgba(168, 203, 103, 0.06); }
   .fleet-reset:not(:disabled):hover { color: var(--signal); border-color: var(--signal); }
 }
 
 @media (pointer: coarse) {
-  .evidence-links a { min-height: 44px; }
+  .evidence-links a,
+  .operator-tour-feedback,
+  .resilience-scrubber input,
+  .scenario-more summary { min-height: 44px; }
+  .operator-tour-feedback { display: inline-flex; gap: 0.3rem; align-items: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .simulator-stage canvas { cursor: default; }
 }
 
+/* Windows High Contrast drops author fills, which are all that marks a pressed control. */
+@media (forced-colors: active) {
+  .sim-control[aria-pressed="true"],
+  .scenario-button[aria-pressed="true"],
+  .scene-toolbar button[aria-pressed="true"],
+  .resilience-scenario[aria-pressed="true"] {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+    border-color: Highlight;
+  }
+}
+
 @media (scripting: none) {
-  /* Without scripting nothing is loading and no scene control can act: the noscript note is
-     the one explanation. */
+  /* Without scripting nothing is loading and no control can act: the noscript note is the one
+     explanation, and the links to the evidence files stay. */
   .webgl-fallback:not(.noscript-fallback),
   .stage-status,
   .stage-legend,
   .scene-toolbar,
+  .scene-caption,
   .receipt-source,
   .decision-outcome,
   .decision-code,
-  .decision-reason { display: none; }
+  .decision-reason,
+  .receipt-details dl,
+  .fleet-source,
+  .fleet-metrics,
+  .fleet-filters,
+  [data-fleet-count],
+  .policy-roundtrip-actions,
+  .policy-roundtrip-status,
+  .policy-roundtrip-steps,
+  .policy-roundtrip-fields { display: none; }
 }

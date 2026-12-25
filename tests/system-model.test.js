@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { promisify } from "node:util";
 
 import {
   descriptorDirectory,
@@ -129,4 +133,22 @@ test("working-tree changed-path discovery is read only and parses status and bas
     }
   });
   assert.deepEqual(againstHead, ["README.md", "system/bounder-system.v1.json"]);
+});
+
+test("a committed move is planned from the place the file left as well as the place it went", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "bounder-moved-file-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const git = (...args) => promisify(execFile)("/usr/bin/git", ["-C", root, ...args]);
+  await git("init", "-q");
+  await git("config", "user.email", "test@example.com");
+  await git("config", "user.name", "Test");
+  await git("config", "diff.renames", "true");
+  await mkdir(join(root, "runtime"));
+  await mkdir(join(root, "ui"));
+  await writeFile(join(root, "runtime", "gate.js"), "export const gate = true;\n".repeat(20));
+  await git("add", ".");
+  await git("commit", "-qm", "before");
+  await git("mv", "runtime/gate.js", "ui/gate.js");
+  await git("commit", "-qm", "after");
+  assert.deepEqual(await gitChangedPaths({ root, base: "HEAD~1" }), ["runtime/gate.js", "ui/gate.js"]);
 });

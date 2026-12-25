@@ -20,7 +20,7 @@ import {
 const NOW = Date.parse("2026-07-16T12:00:00Z");
 const KEY_ID = "bounder_lab_guardian";
 const MAX_BYTES = 32 * 1024;
-const TRUSTED_URL = "https://bounder-fleet-continuity-staging.onrender.com/evidence.json";
+const TRUSTED_URL = "https://bounder-staging.creed.space/evidence.json";
 const baseEvidence = {
   version: "bounder-continuity-evidence/v1",
   fleet_id: "relief-fleet",
@@ -318,12 +318,12 @@ test("validly signed malformed, corrupt, and ambiguous JSON is rejected", async 
 test("transport accepts only the exact trusted default-port endpoint", async (t) => {
   const rejected = [
     "not a URL",
-    "http://bounder-fleet-continuity-staging.onrender.com/evidence.json",
-    "https://bounder-fleet-continuity-staging.onrender.com:8443/evidence.json",
-    "https://user@bounder-fleet-continuity-staging.onrender.com/evidence.json",
-    "https://bounder-fleet-continuity-staging.onrender.com/other.json",
-    "https://bounder-fleet-continuity-staging.onrender.com/evidence.json?next=1",
-    "https://bounder-fleet-continuity-staging.onrender.com/evidence.json#fragment",
+    "http://bounder-staging.creed.space/evidence.json",
+    "https://bounder-staging.creed.space:8443/evidence.json",
+    "https://user@bounder-staging.creed.space/evidence.json",
+    "https://bounder-staging.creed.space/other.json",
+    "https://bounder-staging.creed.space/evidence.json?next=1",
+    "https://bounder-staging.creed.space/evidence.json#fragment",
     "https://example.com/evidence.json"
   ];
   for (const url of rejected) {
@@ -336,7 +336,7 @@ test("transport accepts only the exact trusted default-port endpoint", async (t)
 
   await t.test("explicit default port is the same trusted origin", async () => {
     const harness = timerHarness();
-    const result = await fetchContinuityEnvelope(TRUSTED_URL.replace(".com/", ".com:443/"), {
+    const result = await fetchContinuityEnvelope(TRUSTED_URL.replace(".space/", ".space:443/"), {
       fetchImpl: async () => jsonResponse(),
       timers: harness.timers
     });

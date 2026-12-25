@@ -16,7 +16,7 @@
     "docs:check": "node scripts/docs-check.mjs",
     "release:manifest:v2": "node scripts/generate-release-manifest-v2.mjs",
     "test": "node --test tests/*.test.js",
-    "test:observability": "node --test tests/guardian-fleet-observability.test.js tests/observability-benchmark.test.js",
+    "test:observability": "node --test tests/guardian-fleet-observability.test.js tests/observability-benchmark.test.js tests/decision-triage.test.js",
     "benchmark:observability": "node scripts/benchmark-observability.mjs",
     "verify:producer": "node scripts/verify-producer-derivation.mjs",
     "verify:changed": "node scripts/verify-changed.mjs",

@@ -1013,22 +1013,45 @@ export function validateShippedMp4(relativePath, bytes, vttText = null) {
   return issues;
 }
 
+// A film and its captions need not share a name, so the page that plays them says which belong together.
+export function findCaptionPairs(pagePath, source) {
+  const pairs = [];
+  for (const [player] of source.matchAll(/<video\b[\s\S]*?<\/video>/giu)) {
+    const addresses = (tag) => [...player.matchAll(new RegExp(`<${tag}\\b[^>]*?\\ssrc="([^"?#]+)`, "giu"))]
+      .map(([, address]) => address)
+      .filter((address) => !/^(?:[a-z][a-z\d+.-]*:|\/\/)/iu.test(address))
+      .map((address) => posix.join(address.startsWith("/") ? "." : posix.dirname(pagePath), address));
+    for (const film of [...addresses("video"), ...addresses("source")]) {
+      for (const captions of addresses("track")) pairs.push([film, captions]);
+    }
+  }
+  return pairs;
+}
+
 export async function validatePublishedAssets({ root = canonicalRoot, snapshot, fsApi = defaultFileSystem }) {
   const filePaths = new Set(snapshot.filter(({ type }) => type === "file").map(({ path }) => path));
   const violations = [];
+  const films = [];
+  const captionsByFilm = new Map();
   for (const relativePath of filePaths) {
     const lower = relativePath.toLowerCase();
     if ((lower.endsWith(".html") || lower.endsWith(".css")) && !SKIPPED_UI_SMELL_PATH.test(relativePath)) {
       const source = await fsApi.readFile(resolveContainedPath(root, relativePath, "public UI file"), "utf8");
       violations.push(...findUiSmells(relativePath, source));
-    } else if (lower.endsWith(".mp4")) {
-      const bytes = await fsApi.readFile(resolveContainedPath(root, relativePath, "public MP4 file"));
-      const vttPath = `${relativePath.slice(0, -4)}.vtt`;
-      const vttText = filePaths.has(vttPath)
-        ? await fsApi.readFile(resolveContainedPath(root, vttPath, "public VTT file"), "utf8")
-        : null;
-      violations.push(...validateShippedMp4(relativePath, bytes, vttText));
+      if (!lower.endsWith(".html")) continue;
+      for (const [film, captions] of findCaptionPairs(relativePath, source)) {
+        if (!filePaths.has(captions)) violations.push(`${relativePath}: captions ${captions} are not published`);
+        captionsByFilm.set(film, (captionsByFilm.get(film) ?? new Set()).add(captions));
+      }
+    } else if (lower.endsWith(".mp4")) films.push(relativePath);
+  }
+  for (const film of films) {
+    const bytes = await fsApi.readFile(resolveContainedPath(root, film, "public MP4 file"));
+    const cues = [];
+    for (const captions of captionsByFilm.get(film) ?? [`${film.slice(0, -4)}.vtt`]) {
+      if (filePaths.has(captions)) cues.push(await fsApi.readFile(resolveContainedPath(root, captions, "public VTT file"), "utf8"));
     }
+    violations.push(...validateShippedMp4(film, bytes, cues.length > 0 ? cues.join("\n") : null));
   }
   if (violations.length > 0) {
     throw new Error(`Publication quality gate failed:\n${violations.map((item) => `  - ${item}`).join("\n")}`);

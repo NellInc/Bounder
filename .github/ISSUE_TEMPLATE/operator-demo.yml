@@ -23,11 +23,11 @@ body:
       label: Surface
       options:
         - 3D stage (WebGL)
-        - Accessible evidence view (WebGL off)
+        - Text view (or WebGL off)
         - Decision receipt panel
-        - Fleet control panel
-        - Policy round-trip panel
-        - Resilience laboratory
+        - Fleet evidence
+        - Contract inspector
+        - Fault replay
         - Continuity proof panel
         - Embedded simulator on the home page
     validations:

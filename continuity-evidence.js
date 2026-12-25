@@ -4,7 +4,7 @@ import { parseStrictJSON } from "./runtime/json/policy-json.js";
 const ENVELOPE_VERSION = "bounder-continuity-envelope/v1";
 const EVIDENCE_VERSION = "bounder-continuity-evidence/v1";
 const EXPECTED_FLEET = "relief-fleet";
-const EXPECTED_HOST = "bounder-fleet-continuity-staging.onrender.com";
+const EXPECTED_HOST = "bounder-staging.creed.space";
 const EXPECTED_ORIGIN = `https://${EXPECTED_HOST}`;
 const MAX_RESPONSE_BYTES = 32 * 1024;
 const MAX_PAYLOAD_BYTES = 32 * 1024;

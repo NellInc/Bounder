@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { glossAdapterOutput, glossReason, glossScenario, outcomeHeadline, reasonLabel, stageBadge } from "../ui/receipt-copy.js";
+import { glossAdapterOutput, glossReason, glossScenario, outcomeHeadline, reasonLabel, receiptSourceLabel, stageBadge } from "../ui/receipt-copy.js";
 import { asSentence } from "../ui/text.js";
 
 const bundle = JSON.parse(await readFile(new URL("../data/bounder-receipts.v1.json", import.meta.url), "utf8"));
@@ -69,6 +69,16 @@ test("the allowed receipt gloss stays truthful about authorisation and sending",
   assert.equal(allowed.adapter.command_authorized, true);
   assert.equal(allowed.adapter.command_sent, false);
   assert.match(glossAdapterOutput(allowed.adapter.output), /^Loiter authorised\. No command was sent/);
+});
+
+test("a receipt names whoever recorded it, so a lost link is never shown as the engine's own decision", () => {
+  const byEngine = receipts.filter((receipt) => receipt.decision_source === bundle.engine);
+  const byAdapter = receipts.filter((receipt) => receipt.decision_source !== bundle.engine);
+  assert.deepEqual(byAdapter.map(({ code }) => code), ["transport_unavailable"]);
+  for (const receipt of byEngine) {
+    assert.equal(receiptSourceLabel(receipt, bundle.engine), "Recorded interlock receipt (Go engine)", receipt.code);
+  }
+  assert.equal(receiptSourceLabel(byAdapter[0], bundle.engine), "Recorded adapter receipt after Go engine verification");
 });
 
 test("source guard: the touch-scroll restore relies on a private field the pinned OrbitControls still has", async () => {

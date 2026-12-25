@@ -1265,7 +1265,7 @@
         "runtime/observability/**",
         "runtime/json/**",
         "tests/guardian-fleet-observability.test.js",
-        "tests/observability-benchmark.test.js",
+        "tests/observability-benchmark.test.js", "tests/decision-triage.test.js",
         "tests/helpers/observability-fixtures.js",
         "scripts/benchmark-observability.mjs"
       ],
