@@ -28,7 +28,7 @@ A full audit of the pages, the simulator and its 3D town, with the live continui
 
 ### Accessibility
 
-- Windows High Contrast shows which controls are pressed. The policy file picker shows its keyboard focus, touch targets reach 44px, hover colours apply only where a pointer can hover, and links that open a new tab carry an arrow. Pausing a fault replay is announced.
+- Windows High Contrast shows which controls are pressed, keeps the wordmark visible over the homepage photograph, and shows the scene's key in the scene's colours. The homepage badge stays neutral while the live proof is unavailable. The policy file picker shows its keyboard focus, touch targets reach 44px, hover colours apply only where a pointer can hover, and links that open a new tab carry an arrow. Pausing a fault replay is announced.
 
 ### Tooling
 

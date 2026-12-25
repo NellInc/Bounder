@@ -1077,10 +1077,6 @@ a[target="_blank"] > span[aria-hidden="true"] {
   background: var(--ink);
 }
 
-.continuity[data-state="unavailable"] .continuity-state::before {
-  background: var(--safety);
-}
-
 /* Only verified live evidence earns the heavy display figures. Every other state
    (checking, offline, expired, unverifiable) reads as a quiet placeholder. */
 .continuity:not([data-state="verified"]) .continuity-metrics dd {
@@ -1921,6 +1917,18 @@ a[target="_blank"] > span[aria-hidden="true"] {
     bottom: 0.55rem;
   }
 
+  /* The wordmark keeps its drawn size; only the area that answers a finger grows. The header's
+     links come later in the page, so they stay on top where the two areas meet. */
+  .wordmark {
+    position: relative;
+  }
+
+  .wordmark::before {
+    position: absolute;
+    inset: calc((100% - 44px) / 2) 0;
+    content: "";
+  }
+
   .continuity-links {
     gap: 0;
   }
@@ -2290,11 +2298,21 @@ a[target="_blank"] > span[aria-hidden="true"] {
   .continuity[data-state] .continuity-state::before,
   .continuity-recorded-caption::before,
   .fleet-source::before,
-  .stage-legend i,
   .continuity-rail i,
   .policy-roundtrip-steps i {
     forced-color-adjust: none;
     background: CanvasText;
+  }
+
+  /* The photograph behind the home header stays dark in every theme. The browser puts a plate
+     behind text there; the masked wordmark needs its own. */
+  .site-header .wordmark {
+    background: Canvas;
+  }
+
+  /* A swatch only works as a key in the colour the scene uses, so these keep their own. */
+  .stage-legend i {
+    forced-color-adjust: none;
   }
 }
 

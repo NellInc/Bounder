@@ -300,7 +300,7 @@ Framed `16 / 9` (`4 / 3` below `760px`) interactive architectural maquette (`.si
 - **Do** declare `--focus-ring` whenever a container switches between light and dark polarity (`#11130f` on light, `#a8cb67` on dark).
 - **Do** wrap all hover-fill rules in `@media (hover: hover)` so touch taps never leave controls stuck in a hover fill.
 - **Do** enforce `font-variant-numeric: tabular-nums` on every counter, timestamp, digest index, and metric readout.
-- **Do** preserve `forced-colors: active` `CanvasText` overrides on every masked wordmark, status dot, checkbox tick, and legend swatch.
+- **Do** preserve `forced-colors: active` `CanvasText` overrides on every masked wordmark, status dot, and checkbox tick. A legend swatch keeps the scene's own colour, so the key still matches what it names.
 - **Do** restrict media queries to the nine verified breakpoint widths (`1050`, `1023`, `960`, `900`, `760`, `680`, `560`, `420`, `360px`) covered by `tests/browser/site.spec.js`.
 
 ### Don't:

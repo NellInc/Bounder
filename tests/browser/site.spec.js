@@ -1880,3 +1880,32 @@ test("every guided-tour step leaves a drawn scene on the stage", async ({
       await page.getByRole("button", { name: "Next proof" }).click();
   }
 });
+
+test("a finger can hit the wordmark well above its letters and still hit every link", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await page.goto("/contact.html");
+  const misses = await page.evaluate(() => {
+    const linkAt = (x, y) => document.elementFromPoint(x, y)?.closest("a");
+    const missed = [];
+    for (const link of document.querySelectorAll(
+      "a.wordmark, .header-nav a, .secondary-nav a",
+    )) {
+      link.scrollIntoView({ block: "center", inline: "nearest" });
+      const box = link.getBoundingClientRect();
+      const middle = box.top + box.height / 2;
+      const reach = link.matches(".wordmark") ? -20 : 0;
+      if (linkAt(box.left + 20, middle + reach) !== link)
+        missed.push(`${link.className || link.textContent.trim()} at ${reach}`);
+    }
+    return missed;
+  });
+  expect(misses).toEqual([]);
+  await context.close();
+});
