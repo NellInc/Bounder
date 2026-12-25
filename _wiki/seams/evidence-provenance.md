@@ -3,7 +3,7 @@
 <!-- wiki:type = seam -->
 <!-- wiki:scope = bounder -->
 <!-- wiki:created = 2026-08-31 -->
-<!-- wiki:updated = 2026-12-24 -->
+<!-- wiki:updated = 2026-12-25 -->
 <!-- wiki:status = active -->
 
 ## Summary
@@ -123,7 +123,7 @@ Historical manifests remain byte-immutable and retain their original semantics. 
 
 ### Release status
 
-Every version from 1.0.0 to 1.2.2, plus 1.2.4 and 1.2.6 through 1.2.14, has a sealed manifest in `release/`. Versions 1.2.3, 1.2.5 and 1.2.15 were published without sealed manifests; their changes were carried into 1.2.4, 1.2.6 and the 1.2.16 source candidate respectively. Git tags stop at v1.1.1. The changelog names the prior sealing manifest, and a unit test refuses a changelog that calls a sealed release unsealed, except the current `VERSION`, whose commit-A heading must stand at its own seal commit B. (`CHANGELOG.md:3 "(source candidate, unsealed)"`; `CHANGELOG.md:47-49 "bounder-reference-v1.2.14.manifest.json"`; `tests/release-manifest.test.js:1029-1074 "the changelog never calls a sealed release unsealed"`)
+Every version from 1.0.0 to 1.2.2, plus 1.2.4 and 1.2.6 through 1.2.14, has a sealed manifest in `release/`. Versions 1.2.3, 1.2.5, 1.2.15 and 1.2.16 were published without sealed manifests; the changes of the first two were carried into 1.2.4 and 1.2.6, and those of the last two into the 1.2.17 source candidate. Git tags stop at v1.1.1. The changelog names the prior sealing manifest, and a unit test refuses a changelog that calls a sealed release unsealed, except the current `VERSION`, whose commit-A heading must stand at its own seal commit B. (`CHANGELOG.md:3 "(source candidate, unsealed)"`; `CHANGELOG.md:51-53 "bounder-reference-v1.2.14.manifest.json"`; `tests/release-manifest.test.js:1029-1074 "the changelog never calls a sealed release unsealed"`)
 
 ## Cross-Repository Verification
 

@@ -179,3 +179,8 @@ Recorded: the continuity feed's current host, cadence and cycle time; when the s
 Corrected: the 2026-09-26 integration entry says `continuity-evidence.js` consumes `runtime/json/strict-json.js`. It imports `runtime/json/policy-json.js`; only `tests/guardian-fleet-observability.test.js` imports `strict-json.js`.
 Repointed citations into `index.html`, `simulator.html`, `simulator/controller.js`, `simulator-fallback.js`, `tests/policy-roundtrip.test.js` and `CHANGELOG.md` that these edits moved.
 Boundary: presentation, browser verification and tooling only. No recorded evidence, schema or authority rule changed. Nothing is sealed or tagged: 1.2.16 is published without a manifest, as 1.2.15 was.
+
+## [2026-12-25] update | 1.2.17 source candidate
+Updated: seams/evidence-provenance, index
+Recorded: 1.2.16 as published without a manifest and 1.2.17 as the unsealed source candidate. Repointed the `CHANGELOG.md` citation that the new entry moved.
+Boundary: two raster icons, the social card, tests, development packages and workflow actions. No recorded evidence, schema or authority rule changed.

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
+import { inflateSync } from "node:zlib";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url));
 const readText = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
@@ -10,6 +11,40 @@ const PNG_SIGNATURE = "89504e470d0a1a0a";
 const pngSize = (bytes) => {
   assert.equal(bytes.subarray(0, 8).toString("hex"), PNG_SIGNATURE, "expected PNG bytes");
   return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+};
+
+const icoImages = (ico) => Array.from({ length: ico.readUInt16LE(4) }, (_, index) => {
+  const entry = 6 + index * 16;
+  const offset = ico.readUInt32LE(entry + 12);
+  return ico.subarray(offset, offset + ico.readUInt32LE(entry + 8));
+});
+
+// Every opaque colour in an 8-bit RGB or RGBA PNG, as #rrggbb.
+const pngColours = (png) => {
+  const bytes = { 2: 3, 6: 4 }[png[25]];
+  const stride = 1 + pngSize(png)[0] * bytes;
+  const data = [];
+  for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) {
+    if (png.toString("latin1", at + 4, at + 8) === "IDAT") data.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
+  }
+  const rows = inflateSync(Buffer.concat(data));
+  const colours = new Set();
+  let above = Buffer.alloc(stride);
+  for (let start = 0; start < rows.length; start += stride) {
+    const row = rows.subarray(start, start + stride);
+    for (let i = 1; i < stride; i += 1) {
+      const [left, corner] = i > bytes ? [row[i - bytes], above[i - bytes]] : [0, 0];
+      const up = above[i];
+      const [toLeft, toUp, toCorner] = [up - corner, left - corner, left + up - 2 * corner].map(Math.abs);
+      const paeth = toLeft <= toUp && toLeft <= toCorner ? left : toUp <= toCorner ? up : corner;
+      row[i] += [0, left, up, (left + up) >> 1, paeth][row[0]];
+    }
+    for (let i = 1; i < stride; i += bytes) {
+      if (bytes === 3 || row[i + 3] === 255) colours.add(`#${row.toString("hex", i, i + 3)}`);
+    }
+    above = row;
+  }
+  return colours;
 };
 
 test("favicon.ico is a real multi-size ICO of the current mark, not a relabelled bitmap", async () => {
@@ -36,11 +71,21 @@ test("the touch icon is an opaque 180px PNG", async () => {
   assert.equal(png[25], 2, "the touch icon must be RGB without alpha so iOS shows no black fringe");
 });
 
-test("the brand mark uses the site palette tokens", async () => {
-  const [mark, styles] = await Promise.all([readText("assets/bounder-mark.svg"), readText("styles.css")]);
+test("the brand mark and its raster icons use the site palette tokens", async () => {
+  const [mark, styles, ico, touch] = await Promise.all([
+    readText("assets/bounder-mark.svg"), readText("styles.css"), read("favicon.ico"), read("assets/apple-touch-icon.png")
+  ]);
   const token = (name) => styles.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, "i"))[1].toLowerCase();
+  const palette = [token("ink"), token("signal")];
   const colours = new Set([...mark.matchAll(/(?:fill|stroke)="(#[0-9a-f]{6})"/gi)].map(([, colour]) => colour.toLowerCase()));
-  assert.deepEqual([...colours].sort(), [token("ink"), token("signal")].sort());
+  assert.deepEqual([...colours].sort(), [...palette].sort());
+  // The raster icons are renders of the mark, so a new colour reaches them only when they are rendered again.
+  for (const png of [...icoImages(ico), touch]) {
+    const drawn = pngColours(png);
+    for (const colour of palette) {
+      assert.ok(drawn.has(colour), `the ${pngSize(png)[0]}px icon has no ${colour}: run design/brand-source/render-icons.py`);
+    }
+  }
 });
 
 test("every page declares the ICO fallback, the SVG icon and the touch icon", async () => {
