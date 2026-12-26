@@ -14,6 +14,8 @@
         "scripts/verify.mjs",
         "tests/system-model.test.js",
         "tests/agent-commands.test.js",
+        "tests/checkout.integration.js",
+        "tests/inspection-assertions.js",
         "package.json",
         "scripts/generate-system-views.mjs",
         "scripts/verify-changed.mjs",
@@ -138,6 +140,26 @@
       "release_sensitive": true
     },
     {
+      "id": "town_atlas",
+      "paths": [
+        "DESIGN.md",
+        "scripts/nb3_town_atlas.py",
+        "scripts/test_nb3_town_atlas.py",
+        "scripts/requirements-atlas.txt",
+        "simulator-world.js",
+        "simulator/nb3-atlas-loader.js",
+        "assets/nb3-town-atlas.*",
+        "tests/simulator-world.test.js"
+      ],
+      "commands": [
+        "atlas",
+        "unit_coverage",
+        "browser",
+        "design_lint"
+      ],
+      "release_sensitive": true
+    },
+    {
       "id": "simulator_presentation",
       "paths": [
         "simulator.js",
@@ -154,9 +176,8 @@
         "simulator-bootstrap.js",
         "ui/**",
         "tests/ui-presentation.test.js",
-        "tests/simulator-presentation.test.js",
-        "scripts/nb3_town_atlas.py",
-        "scripts/test_nb3_town_atlas.py"
+        "tests/resilience-view.test.js",
+        "tests/simulator-presentation.test.js"
       ],
       "commands": [
         "unit_coverage",
@@ -170,6 +191,8 @@
       "paths": [
         "scripts/build-site.mjs",
         "tests/publication.test.js",
+        "tests/check-publication.test.js",
+        "scripts/check-publication.mjs",
         ".github/workflows/deploy-pages.yml",
         "playwright.config.js",
         "tests/playwright-config.test.js",

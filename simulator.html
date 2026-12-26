@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data:; style-src 'self'; form-action 'none'; script-src 'self' 'sha256-K8ryXxrcJTDmcGwz4JP/darnCe0QoYNv4BbYZL7Ygks=' 'sha256-3E2WnlvntLPKxHdc6votB0HCX1YoKKxMZtY2/Fn+vIU='; connect-src 'self'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data:; style-src 'self'; form-action 'none'; script-src 'self' 'sha256-K8ryXxrcJTDmcGwz4JP/darnCe0QoYNv4BbYZL7Ygks=' 'sha256-C9OBVxW3maU+lFjLqN1y+C3TyxqrlKT1XIl2lFnhNzA='; connect-src 'self'; frame-src 'none'">
   <title>Bounder Simulator | Test a Local Physical Interlock</title>
   <meta name="description" content="Test how Bounder permits or holds physical state changes by checking signed authority, current policy, and local safety conditions beside the actuator.">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
@@ -78,10 +78,20 @@
     {"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/"}}
   </script>
   <!-- Preloads follow the import map: a module fetch started before it would disable the map. -->
-  <link rel="modulepreload" href="simulator/controller.js">
-  <link rel="modulepreload" href="vendor/three/three.module.min.js">
-  <link rel="modulepreload" href="vendor/three/three.core.min.js">
-  <script>if (new URLSearchParams(location.search).get("embed") === "1") document.documentElement.classList.add("simulator-embed");</script>
+  <script>
+    {
+      const options = new URLSearchParams(location.search);
+      if (options.get("embed") === "1") document.documentElement.classList.add("simulator-embed");
+      if (options.get("webgl") !== "off" && HTMLScriptElement.supports?.("importmap") !== false) {
+        for (const href of ["simulator/controller.js", "vendor/three/three.module.min.js", "vendor/three/three.core.min.js"]) {
+          const preload = document.createElement("link");
+          preload.rel = "modulepreload";
+          preload.href = href;
+          document.head.append(preload);
+        }
+      }
+    }
+  </script>
 </head>
 <body class="interior-page simulator-page" id="top">
   <a class="skip-link" href="#scenario-lab">Skip to simulator</a>
@@ -324,19 +334,13 @@
               <div><dt>Proof</dt><dd data-resilience="proof">None</dd></div>
             </dl>
             <section class="continuity-proof" data-continuity-proof hidden aria-labelledby="continuity-proof-title">
-              <h4 id="continuity-proof-title" class="visually-hidden">Rollback-proof checkpoint</h4>
               <div class="continuity-proof-heading">
-                <span>Rollback-proof checkpoint</span>
-                <strong data-resilience="checkpoint-status">Recorded</strong>
-              </div>
-              <div class="continuity-rail" aria-hidden="true">
-                <i class="continuity-local"></i><span></span><i class="continuity-fleet"></i>
+                <span id="continuity-proof-title">Recorded checkpoint events</span>
+                <strong data-resilience="checkpoint-status">Ready</strong>
               </div>
               <dl>
-                <div><dt>Local</dt><dd data-resilience="local-floor">Current floor</dd></div>
-                <div><dt>Fleet</dt><dd data-resilience="fleet-floor">Recorded matching floor</dd></div>
-                <div><dt>Lease</dt><dd data-resilience="lease">Recorded 05:00 lease</dd></div>
-                <div><dt>Authority</dt><dd data-resilience="authority">ACTIVE</dd></div>
+                <div><dt>Event code</dt><dd data-resilience="checkpoint-code">None</dd></div>
+                <div><dt>Message</dt><dd data-resilience="checkpoint-message">Awaiting replay</dd></div>
               </dl>
             </section>
           </div>

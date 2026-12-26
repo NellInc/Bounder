@@ -3,7 +3,7 @@
 <!-- wiki:type = seam -->
 <!-- wiki:scope = bounder -->
 <!-- wiki:created = 2026-08-31 -->
-<!-- wiki:updated = 2026-12-25 -->
+<!-- wiki:updated = 2026-12-26 -->
 <!-- wiki:status = active -->
 
 ## Summary
@@ -86,7 +86,7 @@ Recommended rules:
 
 ### Mirrored manipulator and ground previews
 
-Two contract families, manipulator and ground, are published without producer derivation. Their profile schemas, example profiles and signed golden vectors, seven files in all, are copied from the private producer, which does not yet list them in its evidence statement, so no derivation run covers their bytes. The manipulator schema's `$id` was moved under `https://www.bounder.io/schemas/` in this repository ahead of the producer, so that one schema is not yet byte-identical to its source, which breaks recommended rule 3 until the producer adopts the same bytes. Two compensating controls hold meanwhile: new release manifests record each of the seven files as a recorded observation with an explicit limitation, and unit tests pin all seven SHA-256 digests, so a re-keyed or re-signed vector cannot pass by carrying its own public key. The browser's policy verifier checks the three golden vectors locally under the simulation key, without a matching Go round-trip receipt, and no schema is published for their signed policy payloads. Neither family is registered as a descriptor artifact: every artifact entry describes a producer-derived output, and registration follows producer adoption. (`scripts/generate-release-manifest-v2.mjs:49-55 "no producer derivation covers these bytes"`; `tests/receipt-bundle.test.js:112 "mirrored manipulator contract bytes match the pinned mirror"`; `tests/receipt-bundle.test.js:125 "mirrored ground contract bytes match the pinned mirror"`; `tests/policy-roundtrip.test.js:1026 "verifyEnvelope and policy panel verify mirrored"`; `guides/INTEGRATION.md:50-72 "Manipulator profile preview"`; `guides/INTEGRATION.md:204-226 "Ground and legged robot profile preview"`)
+Two contract families, manipulator and ground, are published without producer derivation. Their profile schemas, example profiles and signed golden vectors, seven files in all, are copied from the private producer, which does not yet list them in its evidence statement, so no derivation run covers their bytes. The manipulator schema's `$id` was moved under `https://www.bounder.io/schemas/` in this repository ahead of the producer, so that one schema is not yet byte-identical to its source, which breaks recommended rule 3 until the producer adopts the same bytes. Two compensating controls hold meanwhile: new release manifests record each of the seven files as a recorded observation with an explicit limitation, and unit tests pin all seven SHA-256 digests, so a re-keyed or re-signed vector cannot pass by carrying its own public key. The browser's policy verifier checks the three golden vectors locally under the simulation key, without a matching Go round-trip receipt, and no schema is published for their signed policy payloads. Neither family is registered as a descriptor artifact: every artifact entry describes a producer-derived output, and registration follows producer adoption. (`scripts/generate-release-manifest-v2.mjs:49-55 "no producer derivation covers these bytes"`; `tests/receipt-bundle.test.js:112 "mirrored manipulator contract bytes match the pinned mirror"`; `tests/receipt-bundle.test.js:125 "mirrored ground contract bytes match the pinned mirror"`; `tests/policy-roundtrip.test.js:1026 "verifyEnvelope and policy panel verify mirrored"`; `guides/INTEGRATION.md:50-72 "Manipulator profile preview"`; `guides/INTEGRATION.md:241-263 "Ground and legged robot profile preview"`)
 
 The website has closed schemas and independent semantic validators. The producer exporter copies the canonical contracts and regenerates the three derived website artifacts from a clean immutable producer commit; the website verifier checks every declared hash and byte. (`schemas/bounder.receipt.v1.schema.json:1-20`; `runtime/simulator/contracts-core.js:464-559`; `scripts/verify-producer-derivation.mjs:104-140`)
 
@@ -115,7 +115,9 @@ Manifest v2 replaces the overloaded field for new releases with explicit records
 
 The `role` string is load-bearing rather than illustrative: `scripts/lib/release-producer.mjs` resolves the producer by exactly `decision_producer`, so a manifest that names the role anything else is rejected by the drift workflow. (`scripts/lib/release-producer.mjs:10 "PRODUCER_ROLE"`)
 
-The schema uses exact keys, bounded arrays and strings, safe paths, canonical timestamps, full commit identifiers, and lowercase SHA-256 digests. It separately records deployment and live observation as unverified in a local candidate. (`schemas/bounder-release-manifest-v2.schema.json:1-117`; `scripts/generate-release-manifest-v2.mjs:251-253 "live_observation"`)
+The schema uses exact keys, bounded arrays and strings, safe paths, canonical timestamps, full commit identifiers, and lowercase SHA-256 digests. It separately records deployment and live observation as unverified in a local candidate. (`schemas/bounder-release-manifest-v2.schema.json:1-117`; `scripts/generate-release-manifest-v2.mjs:257-259 "live_observation"`)
+
+Verification receipts v2 identify the producer, publisher and exact derivation receipt digest. Inputs are checked against committed blobs. Completeness of the declared input list is a separate producer responsibility. Matching records from another revision or a legacy receipt can establish byte equivalence only. (`scripts/verify-producer-derivation.mjs:106-136 "verifyCommittedInputs"`, `scripts/verify.mjs:225-254 "equivalent_bytes"`, `scripts/generate-release-manifest-v2.mjs:210-239 "receipt_sha256"`)
 
 Historical manifests remain byte-immutable and retain their original semantics. The new format starts at a new manifest version.
 
@@ -123,7 +125,7 @@ Historical manifests remain byte-immutable and retain their original semantics. 
 
 ### Release status
 
-Every version from 1.0.0 to 1.2.2, plus 1.2.4 and 1.2.6 through 1.2.14, has a sealed manifest in `release/`. Versions 1.2.3, 1.2.5, 1.2.15 and 1.2.16 were published without sealed manifests; the changes of the first two were carried into 1.2.4 and 1.2.6, and those of the last two into the 1.2.17 source candidate. Git tags stop at v1.1.1. The changelog names the prior sealing manifest, and a unit test refuses a changelog that calls a sealed release unsealed, except the current `VERSION`, whose commit-A heading must stand at its own seal commit B. (`CHANGELOG.md:3 "(source candidate, unsealed)"`; `CHANGELOG.md:51-53 "bounder-reference-v1.2.14.manifest.json"`; `tests/release-manifest.test.js:1029-1074 "the changelog never calls a sealed release unsealed"`)
+Every version from 1.0.0 to 1.2.2, plus 1.2.4 and 1.2.6 through 1.2.14, has a sealed manifest in `release/`. Versions 1.2.3, 1.2.5 and 1.2.15 through 1.2.17 were published without sealed manifests. Version 1.2.18 is the current unsealed source candidate. Git tags stop at v1.1.1. The changelog names the prior sealing manifest, and a unit test refuses a changelog that calls a sealed release unsealed, except the current `VERSION`, whose commit-A heading must stand at its own seal commit B. (`CHANGELOG.md:3 "(source candidate, unsealed)"`; `CHANGELOG.md:57-59 "bounder-reference-v1.2.14.manifest.json"`; `tests/release-manifest.test.js:1029-1074 "the changelog never calls a sealed release unsealed"`)
 
 ## Cross-Repository Verification
 

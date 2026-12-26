@@ -14,6 +14,11 @@ concurrency:
 
 jobs:
   verify:
+    outputs:
+      mode: ${{ steps.inventory.outputs.mode }}
+      producer: ${{ steps.inventory.outputs.producer }}
+      inventory: ${{ steps.inventory.outputs.inventory }}
+      digest: ${{ steps.inventory.outputs.digest }}
     if: ${{ github.ref == 'refs/heads/main' }}
     permissions:
       contents: read
@@ -23,6 +28,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -31,10 +37,22 @@ jobs:
           cache: npm
       - name: Install dependencies exactly
         run: npm ci --ignore-scripts
+      - name: Run checkout integration
+        env:
+          BOUNDER_CHECKOUT_INTEGRATION: "1"
+        run: node --test tests/checkout.integration.js
+      - name: Install pinned atlas test dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/atlas-venv"
+          "$RUNNER_TEMP/atlas-venv/bin/python" -m pip install --only-binary=:all: --no-deps -r scripts/requirements-atlas.txt
+          echo "$RUNNER_TEMP/atlas-venv/bin" >> "$GITHUB_PATH"
       - name: Install Chrome
         run: command -v google-chrome >/dev/null 2>&1 || npx playwright install --with-deps chrome
       - name: Run the canonical complete verification gate
         run: npm run verify
+      - name: Match the upload to the publication commit and classify its release
+        id: inventory
+        run: node scripts/check-publication.mjs
       - name: Upload the verified static site
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
@@ -42,9 +60,52 @@ jobs:
           # Publish /.well-known/security.txt; the build already refuses stray dotfiles.
           include-hidden-files: true
 
-  deploy:
-    if: ${{ github.ref == 'refs/heads/main' }}
+  producer:
     needs: verify
+    if: ${{ github.ref == 'refs/heads/main' && needs.verify.outputs.mode == 'manifest' }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    environment: producer-verification
+    outputs:
+      confirmed: ${{ steps.proof.outputs.confirmed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: publisher
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: publisher/.nvmrc
+      - working-directory: publisher
+        run: npm ci --ignore-scripts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NellInc/Bounder-from-org
+          ref: ${{ needs.verify.outputs.producer }}
+          fetch-depth: 0
+          token: ${{ secrets.BOUNDER_PRODUCER_READ_TOKEN }}
+          path: producer
+          persist-credentials: false
+      - name: Require fresh producer evidence for the current manifest
+        id: proof
+        working-directory: publisher
+        env:
+          PRODUCER: ${{ needs.verify.outputs.producer }}
+        run: |
+          set -euo pipefail
+          test -n "$PRODUCER"
+          node scripts/check-publication.mjs --confirm-producer > "$RUNNER_TEMP/producer-derivation.log" 2>&1
+          echo "confirmed=$PRODUCER" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: [verify, producer]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && needs.verify.result == 'success' &&
+      ((needs.verify.outputs.mode == 'unsealed' && needs.producer.result == 'skipped') ||
+      (needs.verify.outputs.mode == 'manifest' && needs.producer.result == 'success' &&
+      needs.verify.outputs.producer != '' && needs.producer.outputs.confirmed == needs.verify.outputs.producer))
+    name: Deploy ${{ needs.verify.outputs.mode == 'manifest' && 'sealed release' || 'unsealed candidate' }}
     permissions:
       contents: read
       pages: write
@@ -55,6 +116,15 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
+      - name: Check the public inventory handoff before deployment
+        env:
+          INVENTORY: ${{ needs.verify.outputs.inventory }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+        run: |
+          set -euo pipefail
+          test -n "$INVENTORY"
+          printf '%s' "$INVENTORY" > "$RUNNER_TEMP/inventory.json"
+          printf '%s  %s\n' "$DIGEST" "$RUNNER_TEMP/inventory.json" | sha256sum --check -
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Deploy
@@ -73,3 +143,5 @@ jobs:
       # check:live uses only Node built-ins, so this job needs no npm install.
       - name: Check the published site, metadata, security.txt, 404, and apex redirect
         run: npm run check:live -- --url https://www.bounder.io --apex-url https://bounder.io --full --attempts 10
+      - name: Compare served files with the exact upload inventory
+        run: npm run check:live -- --url https://www.bounder.io --parity "$RUNNER_TEMP/inventory.json" --attempts 10

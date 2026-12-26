@@ -92,3 +92,52 @@ test("policy implementations form an acyclic graph and keep the compatibility fa
     assert.match(source, new RegExp(`export const ${symbol} =`));
   }
 });
+
+test("policy and telemetry JSON agree on values and preserve distinct errors", async () => {
+  const { parseStrictJSON } = await import("../runtime/json/policy-json.js");
+  const { parseUniqueJson, DuplicateJsonMemberError } = await import("../runtime/json/strict-json.js");
+  for (const source of [
+    ' \t[null,true,false,{},[]]\r\n',
+    String.raw`{"__proto__":{"x":1},"constructor":"\uD83D\uDE80","nested":{"x":"a\nb"}}`,
+    "[-0,0,999999999999999,9007199254740991,-1.2500e+2,0.1,5e-324]"
+  ]) {
+    const expected = JSON.parse(source);
+    assert.deepEqual(parseStrictJSON(source), expected, source);
+    assert.deepEqual(parseUniqueJson(source), expected, source);
+  }
+
+  for (const source of [
+    "", "\ufeff{}", "[1,]", '{"a":}', "true false", '"\n"', '"\ud800"', '"\\udfff"', '"\\u12x4"',
+    "01", "1.", "1e+", "9007199254740992", "1e309", "1e-324", "0.10000000000000001"
+  ]) {
+    assert.throws(() => parseStrictJSON(source, "vector"), { name: "Error", message: /^vector / }, source);
+    assert.throws(() => parseUniqueJson(source), SyntaxError, source);
+  }
+  const duplicate = String.raw`[{"x":1,"\u0078":2}]`;
+  assert.throws(() => parseStrictJSON(duplicate), { name: "Error", message: /duplicate object key/ });
+  assert.throws(() => parseUniqueJson(duplicate), DuplicateJsonMemberError);
+});
+
+test("policy and telemetry JSON enforce UTF-8 byte budgets and their own depth bounds", async () => {
+  const { parseStrictJSON } = await import("../runtime/json/policy-json.js");
+  const { parseUniqueJson } = await import("../runtime/json/strict-json.js");
+  const source = '"é"';
+  const bytes = new TextEncoder().encode(source);
+  for (const input of [source, bytes, bytes.buffer]) {
+    assert.equal(parseStrictJSON(input, "vector", { maxBytes: 4 }), "é");
+    assert.throws(() => parseStrictJSON(input, "vector", { maxBytes: 3 }), /vector exceeds the 3-byte limit/);
+  }
+  assert.throws(() => parseStrictJSON(Uint8Array.of(0xff), "vector"), /vector is not valid UTF-8/);
+  assert.throws(() => parseUniqueJson(bytes), TypeError);
+  assert.equal(parseUniqueJson(source, 1, 4), "é");
+  assert.throws(() => parseUniqueJson(source, 1, 3), SyntaxError);
+
+  const nested = (depth) => "[".repeat(depth) + "0" + "]".repeat(depth);
+  assert.deepEqual(parseUniqueJson(nested(32)), parseStrictJSON(nested(32)));
+  assert.throws(() => parseUniqueJson(nested(33)), SyntaxError);
+  assert.deepEqual(parseUniqueJson(nested(64), 64), parseStrictJSON(nested(64)));
+  assert.throws(() => parseStrictJSON(nested(65)), /64-level nesting limit/);
+  assert.throws(() => parseStrictJSON("0", "vector", { maxDepth: 65 }), /depth limit is invalid/);
+  assert.deepEqual(parseUniqueJson(nested(256), 256), JSON.parse(nested(256)));
+  assert.throws(() => parseUniqueJson("0", 257), TypeError);
+});

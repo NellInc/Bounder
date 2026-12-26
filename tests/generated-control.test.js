@@ -12,7 +12,7 @@ import {
   runGenerateSystemViewsCli,
   taskRoutesPath
 } from "../scripts/generate-system-views.mjs";
-import { loadSystemModel, repositoryRoot } from "../scripts/lib/system-model.mjs";
+import { loadSystemModel, planForPaths, repositoryRoot } from "../scripts/lib/system-model.mjs";
 import { reportVerifyChangedCliFailure, selectChangedPhases, verifyChanged } from "../scripts/verify-changed.mjs";
 
 test("human task routes and CI impact data compile deterministically from one descriptor", async () => {
@@ -81,6 +81,7 @@ test("changed-path execution uses descriptor commands and never recursively invo
     phaseRunner: async () => ({ exit_code: 0, signal: null, timed_out: false, duration_ms: 1, stdout: "ok", stderr: "" })
   });
   assert.equal(result.receipt.success, true);
+  assert.equal(result.receipt.unverified[0].proof_class, "checkout_integration");
   assert.ok(result.receipt.plan.components.includes("architecture_knowledge"));
 
   await assert.rejects(() => verifyChanged(["--paths", "schemas/creedspace-bounder-guardian-heartbeat-v1.schema.json", "--require-producer"], {
@@ -112,4 +113,25 @@ test("changed-path execution uses descriptor commands and never recursively invo
   reportVerifyChangedCliFailure(new Error("reported"), { error: (message) => errors.push(message) });
   assert.deepEqual(errors, ["reported"]);
   process.exitCode = priorExitCode;
+});
+
+test("atlas edits and complete verification run the offline Python gate with pinned CI dependencies", async () => {
+  const model = await loadSystemModel();
+  for (const path of ["DESIGN.md", "scripts/nb3_town_atlas.py", "scripts/test_nb3_town_atlas.py", "scripts/requirements-atlas.txt",
+    "simulator/nb3-atlas-loader.js", "simulator-world.js", "assets/nb3-town-atlas.json", "assets/nb3-town-atlas.webp", null]) {
+    const plan = path ? planForPaths(model, [path]) : { commands: ["verify"] };
+    if (path) assert.ok(plan.commands.includes("atlas"), path);
+    const { phases } = selectChangedPhases(model, plan);
+    const atlas = phases.filter(({ id }) => id === "atlas");
+    assert.equal(atlas.length, 1, path);
+    assert.deepEqual([atlas[0].command, ...atlas[0].args], ["npm", "run", "test:atlas"]);
+  }
+  assert.ok(!planForPaths(model, ["simulator.css"]).commands.includes("atlas"));
+  const requirements = await readFile(join(repositoryRoot, "scripts/requirements-atlas.txt"), "utf8");
+  assert.match(requirements.trim(), /^Pillow==\d+\.\d+\.\d+$/);
+  for (const workflow of ["site-quality", "deploy-pages"]) {
+    const yaml = await readFile(join(repositoryRoot, ".github/workflows", workflow + ".yml"), "utf8");
+    assert.match(yaml, /pip install [^\n]*-r scripts\/requirements-atlas\.txt[\s\S]*run: npm run verify/);
+    if (workflow === "site-quality") assert.match(yaml, /\["atlas", "verify"\]\.includes\(command\)/);
+  }
 });

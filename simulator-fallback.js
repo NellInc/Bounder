@@ -1,18 +1,16 @@
 import {
-  FLEET_AUDIT_AUTHENTICATION,
-  MAX_FLEET_EVIDENCE_BYTES,
   MAX_RECEIPT_BUNDLE_BYTES,
-  RESILIENCE_CONTRACTS,
-  SIMULATOR_SCENARIOS,
   fetchSimulatorJSON,
-  resolveFleetGuardianAliases,
-  validateFleetEvidence,
   validateReceiptBundle
 } from "./simulator-contracts.js";
-import { renderFleetRows, renderFleetSummary, showFleetUnavailable } from "./ui/fleet-view.js";
-import { markAffectedGuardians, renderContinuityProof, renderResilienceTimeline } from "./ui/resilience-view.js";
+import { showFleetUnavailable } from "./ui/fleet-view.js";
+import { markAffectedGuardians } from "./ui/resilience-view.js";
 import { disableKeepingFocus } from "./ui/focus.js";
 import { asSentence } from "./ui/text.js";
+import {
+  initialSelection, loadFleetSource, loadLaboratory, renderFleetSource, renderReplayFrame,
+  clearRuleResults, replayFrame, requestedReplay, selectReplayDetails, showFaultStatus, syncSelection
+} from "./ui/selection.js";
 import { glossAdapterOutput, glossReason, outcomeHeadline, receiptSourceLabel, stageBadge } from "./ui/receipt-copy.js";
 
 // Must stay the first statement of the module body. Static imports evaluate before it, so
@@ -33,7 +31,6 @@ const receiptFields = Object.fromEntries(
   [...root.querySelectorAll("[data-receipt]")].map((element) => [element.dataset.receipt, element])
 );
 const fleetNodes = root.querySelector("[data-fleet-nodes]");
-const fleetSource = root.querySelector("[data-fleet-source]");
 const resilienceLab = root.querySelector(".resilience-lab");
 const resilienceScenarios = root.querySelector("[data-resilience-scenarios]");
 const resilienceEvents = root.querySelector("[data-resilience-events]");
@@ -45,6 +42,10 @@ const resilienceActions = Object.fromEntries(
   [...root.querySelectorAll("[data-resilience-action]")].map((element) => [element.dataset.resilienceAction, element])
 );
 const continuityProof = root.querySelector("[data-continuity-proof]");
+const replayView = {
+  root, resilienceScenarios, resilienceScrubber, resilienceFields, resilienceEvents, continuityProof, fleetNodes,
+  receiptSource, receiptFields, phaseElement, outcomeElement, statusCode, decisionCode, reasonElement, adapterOutput
+};
 const faultReplay = root.querySelector("#fault-replay");
 const sceneAnnouncer = root.querySelector("[data-scene-announcer]");
 const scenarioButtons = [...root.querySelectorAll("[data-scenario]")];
@@ -52,18 +53,16 @@ const playButton = root.querySelector("[data-action='play']");
 const fleetButton = root.querySelector("[data-action='fleet']");
 const tourButton = root.querySelector("[data-action='tour']");
 const initialParameters = new URLSearchParams(window.location.search);
-const requestedScenario = initialParameters.get("scenario");
-const requestedResilience = initialParameters.get("resilience");
-const RESILIENCE_RECEIPT_ENGINE = "Creed Space Fleet + Bounder Guardian";
-const resilienceRule = Object.freeze(Object.fromEntries(Object.entries(RESILIENCE_CONTRACTS).map(([id, contract]) => [id, contract.rule])));
+const selection = initialSelection(initialParameters);
+const requestedResilience = selection.fault;
 
 let bundle;
 let receiptsByScenario = new Map();
-let selectedScenario = "safe";
+let selectedScenario = selection.scenario;
 // Set once the visitor chooses a scenario or a fault, so late-loading evidence never replaces it.
 let userSelectedScenario = false;
 let fleetEvidence;
-let fleetGuardianAliases = new Map();
+let laboratoryEvidence;
 let resilienceMode = false;
 let selectedResilience;
 let scenarioBeforeResilience;
@@ -71,14 +70,9 @@ let resilienceCursor = -1;
 let resilienceTimers = [];
 let resilienceGeneration = 0;
 
-const syncSelectionURL = () => {
-  if (initialParameters.get("embed") === "1") return;
-  const parameters = new URLSearchParams(window.location.search);
-  for (const key of ["tour", "step", "scenario", "resilience", "fleet"]) parameters.delete(key);
-  if (resilienceMode && selectedResilience) parameters.set("resilience", selectedResilience.id);
-  else parameters.set("scenario", selectedScenario);
-  window.history.replaceState(null, "", `${window.location.pathname}?${parameters.toString()}${window.location.hash}`);
-};
+const syncSelectionURL = () => syncSelection({
+  scenario: selectedScenario, fault: resilienceMode && selectedResilience?.id
+});
 
 const setRuleState = (failedRule, triggered = true) => {
   for (const item of root.querySelectorAll(".rule-stack li")) {
@@ -108,11 +102,6 @@ const armResilienceTransport = () => {
   }
 };
 
-const displayDeviceID = (id) => {
-  const alias = fleetGuardianAliases.get(id);
-  return alias && alias !== id ? `${alias} (recorded as ${id})` : id;
-};
-
 // As in the 3D view, fault replay is open while a fault is shown, so handing the receipt back to a
 // scenario closes it instead of leaving a fault's details beside another decision.
 const leaveResilienceMode = () => {
@@ -120,7 +109,7 @@ const leaveResilienceMode = () => {
   clearResilienceTimers();
   resilienceMode = false;
   selectedResilience = undefined;
-  if (fleetNodes) markAffectedGuardians(fleetNodes, "", fleetGuardianAliases);
+  if (fleetNodes) markAffectedGuardians(fleetNodes, "", fleetEvidence, laboratoryEvidence);
   for (const button of resilienceScenarios?.querySelectorAll("button") ?? []) {
     button.setAttribute("aria-pressed", "false");
   }
@@ -165,96 +154,15 @@ const renderReceipt = (scenario, { revealButton = true } = {}) => {
 };
 
 const applyResilienceEvent = (event) => {
-  if (!selectedResilience) return;
-  const index = selectedResilience.events.findIndex((candidate) => candidate.at_ms === event.at_ms && candidate.code === event.code);
-  if (index < 0) return;
-  resilienceCursor = index;
-  resilienceScrubber.value = String(event.at_ms);
-  resilienceScrubber.setAttribute("aria-valuetext", `${(event.at_ms / 1000).toFixed(2)} seconds, ${event.kind}`);
-  resilienceFields.time.textContent = `${(event.at_ms / 1000).toFixed(2)} s`;
-  resilienceFields.transport.textContent = event.kind === "audit" ? "Evidence recorded" : asSentence(event.message);
-  resilienceFields.transport.dataset.status = event.status;
-  renderResilienceTimeline(resilienceEvents, selectedResilience, resilienceCursor);
-  renderContinuityProof(continuityProof, resilienceFields, selectedResilience, index);
-  markAffectedGuardians(fleetNodes, event.device_id || selectedResilience.affected_device, fleetGuardianAliases);
-  receiptSource.textContent = "Fleet resilience evidence";
-  receiptFields.engine.textContent = RESILIENCE_RECEIPT_ENGINE;
-  receiptFields.signature.textContent = FLEET_AUDIT_AUTHENTICATION.label;
-  receiptFields.policy.textContent = fleetEvidence.policy_profile;
-  receiptFields.issuer.textContent = "creed.space/fleet";
-  receiptFields.subject.textContent = displayDeviceID(event.device_id || selectedResilience.affected_device);
-  receiptFields.sequence.textContent = String(event.policy_sequence || 0);
-  receiptFields.evidence.textContent = selectedResilience.proof;
-  receiptFields.evaluated.textContent = `t + ${(event.at_ms / 1000).toFixed(2)} seconds`;
-  receiptFields.hash.textContent = "See signed Fleet evidence bundle";
-  receiptFields.reason.textContent = event.message;
-  receiptFields.adapter.textContent = selectedResilience.safe_response;
-  const decisionIndex = selectedResilience.events.findIndex((candidate) => candidate.kind === "decision");
-  const held = decisionIndex >= 0 && index >= decisionIndex;
-  if (held) outcomeElement.dataset.outcome = "held";
-  else delete outcomeElement.dataset.outcome;
-  if (event.kind === "baseline") {
-    phaseElement.textContent = "Policy active";
-    outcomeElement.textContent = "Monitoring";
-    adapterOutput.textContent = "No state change yet";
-    setRuleState(resilienceRule[selectedResilience.id], false);
-  } else if (event.kind === "fault") {
-    phaseElement.textContent = "Fault injected";
-    outcomeElement.textContent = "Verifying";
-    adapterOutput.textContent = "Authority frozen during verification";
-    setRuleState(resilienceRule[selectedResilience.id], false);
-  } else if (event.kind === "decision") {
-    phaseElement.textContent = "Bounder held";
-    outcomeElement.textContent = "Held safely";
-    adapterOutput.textContent = "No new command authority";
-    setRuleState(resilienceRule[selectedResilience.id], true);
-  } else {
-    phaseElement.textContent = "Receipt recorded";
-    outcomeElement.textContent = "Audited";
-    adapterOutput.textContent = "Safe state retained";
-    setRuleState(resilienceRule[selectedResilience.id], held);
-  }
-  statusCode.textContent = event.code;
-  decisionCode.textContent = event.code;
-  decisionCode.hidden = false;
-  reasonElement.textContent = asSentence(event.message);
+  const frame = replayFrame(selectedResilience, event);
+  if (!frame) return;
+  resilienceCursor = frame.cursor;
+  renderReplayFrame(replayView, frame, fleetEvidence, laboratoryEvidence);
 };
 
 const resetResilience = () => {
   clearResilienceTimers();
-  resilienceCursor = -1;
-  resilienceScrubber.value = "0";
-  resilienceScrubber.setAttribute("aria-valuetext", "0.00 seconds, ready");
-  resilienceFields.time.textContent = "0.00 s";
-  resilienceFields.transport.textContent = "Ready";
-  delete resilienceFields.transport.dataset.status;
-  markAffectedGuardians(fleetNodes, "", fleetGuardianAliases);
-  renderResilienceTimeline(resilienceEvents, selectedResilience, resilienceCursor);
-  renderContinuityProof(continuityProof, resilienceFields, selectedResilience, -1);
-  if (selectedResilience) {
-    const first = selectedResilience.events[0];
-    statusCode.textContent = first.code;
-    decisionCode.textContent = "ready";
-    decisionCode.hidden = true;
-    phaseElement.textContent = "Fault laboratory ready";
-    outcomeElement.textContent = "Ready";
-    delete outcomeElement.dataset.outcome;
-    reasonElement.textContent = selectedResilience.fault;
-    adapterOutput.textContent = "No state change yet";
-    receiptSource.textContent = "Fleet resilience evidence";
-    receiptFields.engine.textContent = RESILIENCE_RECEIPT_ENGINE;
-    receiptFields.signature.textContent = FLEET_AUDIT_AUTHENTICATION.label;
-    receiptFields.policy.textContent = fleetEvidence.policy_profile;
-    receiptFields.issuer.textContent = "creed.space/fleet";
-    receiptFields.subject.textContent = displayDeviceID(selectedResilience.affected_device);
-    receiptFields.sequence.textContent = String(first.policy_sequence || 0);
-    receiptFields.evidence.textContent = selectedResilience.proof;
-    receiptFields.evaluated.textContent = "Ready to replay";
-    receiptFields.hash.textContent = "See signed Fleet evidence bundle";
-    receiptFields.reason.textContent = selectedResilience.fault;
-    receiptFields.adapter.textContent = selectedResilience.safe_response;
-    setRuleState(resilienceRule[selectedResilience.id], false);
-  }
+  applyResilienceEvent();
 };
 
 const playResilienceLocally = () => {
@@ -290,16 +198,7 @@ const selectResilienceScenario = (id) => {
   resilienceMode = true;
   selectedResilience = scenario;
   for (const button of scenarioButtons) button.setAttribute("aria-pressed", "false");
-  for (const button of resilienceScenarios.querySelectorAll("button")) {
-    button.setAttribute("aria-pressed", String(button.dataset.resilienceScenario === id));
-  }
-  resilienceFields.name.textContent = scenario.name;
-  resilienceFields.fault.textContent = scenario.fault;
-  resilienceFields.device.textContent = displayDeviceID(scenario.affected_device);
-  resilienceFields.expected.textContent = scenario.expected_code;
-  resilienceFields.response.textContent = scenario.safe_response;
-  resilienceFields.proof.textContent = scenario.proof;
-  resilienceScrubber.max = String(scenario.events[scenario.events.length - 1].at_ms);
+  selectReplayDetails(replayView, scenario);
   armResilienceTransport();
   resetResilience();
 };
@@ -321,11 +220,7 @@ const failClosed = (message) => {
     button.disabled = true;
     button.setAttribute("aria-pressed", "false");
   }
-  for (const item of root.querySelectorAll(".rule-stack li")) {
-    item.classList.remove("is-failed", "is-monitoring", "is-pass");
-    item.classList.add("is-unavailable");
-    item.querySelector("strong").textContent = "UNAVAILABLE";
-  }
+  clearRuleResults(root);
 };
 const failReceiptsClosed = () => failClosed("The recorded interlock receipt bundle could not be loaded or validated. The simulation remains paused.");
 
@@ -390,7 +285,8 @@ try {
     label: "receipt bundle"
   });
   receiptsByScenario = validateReceiptBundle(bundle);
-  renderReceipt(SIMULATOR_SCENARIOS.includes(requestedScenario) ? requestedScenario : "safe");
+  if (requestedResilience) showFaultStatus(root, selection);
+  else renderReceipt(selection.scenario);
   for (const button of scenarioButtons) button.disabled = false;
   stage.dataset.receiptsReady = "true";
   delete stage.dataset.failClosed;
@@ -405,53 +301,25 @@ try {
 // without WebGL. They remain independent of receipts: a Fleet failure resolves those panels
 // to an explicit unavailable state and never touches the receipt controls.
 const loadFleetEvidence = async () => {
-  let resilienceEvidence;
   try {
-    const fixture = await fetchSimulatorJSON("./data/bounder-fleet-evidence.v1.json", {
-      maxBytes: MAX_FLEET_EVIDENCE_BYTES,
-      label: "Fleet evidence"
-    });
-    resilienceEvidence = await validateFleetEvidence(fixture);
+    laboratoryEvidence = await loadLaboratory();
   } catch (error) {
     console.warn("Bounder resilience timelines unavailable in the accessible evidence view", error);
-  }
-
-  try {
-    const { loadPilotEvidence } = await import("./staging-feed.js");
-    const configuredURL = document.querySelector('meta[name="bounder-staging-feed"]')?.content ?? "";
-    const configuredIntegrity = document.querySelector('meta[name="bounder-staging-feed-integrity"]')?.content ?? "";
-    const pilot = await loadPilotEvidence({ configuredURL, configuredIntegrity });
-    fleetEvidence = resilienceEvidence
-      ? { ...pilot.evidence, resilience: resilienceEvidence.resilience }
-      : pilot.evidence;
-    fleetGuardianAliases = resilienceEvidence
-      ? resolveFleetGuardianAliases(
-        resilienceEvidence.devices.map(({ device_id: id }) => id),
-        fleetEvidence.devices.map(({ device_id: id }) => id)
-      )
-      : new Map(fleetEvidence.devices.map((device) => [device.device_id, device.device_id]));
-    renderFleetSummary(root, fleetEvidence);
-    renderFleetRows(fleetNodes, fleetEvidence);
-    fleetSource.textContent = pilot.warning ? `${pilot.sourceLabel} · ${pilot.warning}` : pilot.sourceLabel;
-    fleetSource.dataset.source = pilot.source;
-    stage.dataset.fleetGuardians = String(fleetEvidence.summary.devices);
-    stage.dataset.fleetReady = "true";
-  } catch (error) {
-    if (resilienceEvidence) {
-      fleetEvidence = resilienceEvidence;
-      fleetGuardianAliases = new Map(resilienceEvidence.devices.map((device) => [device.device_id, device.device_id]));
-      renderFleetSummary(root, fleetEvidence);
-      renderFleetRows(fleetNodes, fleetEvidence);
-      fleetSource.textContent = "Recorded Fleet laboratory · 100-Guardian pilot unavailable";
-      fleetSource.dataset.source = "fallback";
-      stage.dataset.fleetGuardians = String(fleetEvidence.summary.devices);
-      stage.dataset.fleetReady = "true";
-    } else {
-      console.warn("Bounder Fleet evidence unavailable in the accessible evidence view", error);
-      showFleetUnavailable(root, "Fleet evidence unavailable · the recorded receipts remain available");
-      return;
+    if (requestedResilience && !userSelectedScenario && receiptsByScenario.size) {
+      showFaultStatus(root, selection, true);
     }
   }
+
+  const prepared = await loadFleetSource(laboratoryEvidence, async (options) => {
+    const { loadPilotEvidence } = await import("./staging-feed.js");
+    return loadPilotEvidence(options);
+  });
+  if (!prepared) {
+    showFleetUnavailable(root, "Fleet evidence unavailable · the recorded receipts remain available");
+    return;
+  }
+  fleetEvidence = prepared.evidence;
+  renderFleetSource(root, prepared);
 
   if (!fleetEvidence?.resilience || !resilienceLab || !resilienceScenarios) return;
   const fragment = document.createDocumentFragment();
@@ -486,11 +354,7 @@ const loadFleetEvidence = async () => {
     }
   });
 
-  if (userSelectedScenario) return;
-  if (requestedResilience && fleetEvidence.resilience.scenarios.some(({ id }) => id === requestedResilience)) {
-    selectResilienceScenario(requestedResilience);
-  } else if (faultReplay?.open) {
-    selectResilienceScenario(fleetEvidence.resilience.scenarios[0].id);
-  }
+  const replay = requestedReplay(selection, fleetEvidence, userSelectedScenario, faultReplay?.open);
+  if (replay) selectResilienceScenario(replay);
 };
 loadFleetEvidence();

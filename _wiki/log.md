@@ -184,3 +184,20 @@ Boundary: presentation, browser verification and tooling only. No recorded evide
 Updated: seams/evidence-provenance, index
 Recorded: 1.2.16 as published without a manifest and 1.2.17 as the unsealed source candidate. Repointed the `CHANGELOG.md` citation that the new entry moved.
 Boundary: two raster icons, the social card, tests, development packages and workflow actions. No recorded evidence, schema or authority rule changed.
+
+
+## [2026-12-26] Remediation of evidence presentation and verification
+
+Updated site and system architecture, observability, operating loop, provenance, physical interlock and index. Fault links and lab identities have dedicated presentation, advisory exports require an explicit policy and checkout integration runs separately. (`ui/selection.js:4-33 "fault_pending"`, `ui/resilience-view.js:71-82 "displayed === laboratory"`, `guides/INTEGRATION.md:163-198 "mission-brief-v1"`, `tests/checkout.integration.js:13-28 "BOUNDER_CHECKOUT_INTEGRATION"`)
+
+## [2026-12-26] Publication and heartbeat contracts
+
+Updated provenance, site architecture, runtime observability and index. Publication now checks manifest lineage, fresh producer agreement and served inventory. The heartbeat schedule can reserve a margin inside the signed lifetime. (`scripts/check-publication.mjs:20-75 "confirmProducer"`, `tests/guardian-fleet-observability.test.js:433-460 "two jittered delays"`)
+
+## [2026-12-26] Simulator, benchmark and atlas verification
+
+Updated site architecture, observability, operating loop, generated routes and index. Receipt drawing precedes Fleet completion, JSON conformance covers both entry points, four workloads check aggregation and atlas changes select the offline generator gate. (`simulator/controller.js:1710-1718 "await prepareScene"`, `tests/browser-module-boundaries.test.js:96-143`, `scripts/benchmark-observability.mjs:62-75 "staggered"`, `scripts/verify.mjs:22 "test:atlas"`)
+
+## [2026-12-26] Publication candidate 1.2.18
+
+Recorded 1.2.17 as published without a manifest and 1.2.18 as the unsealed candidate. Clarified how surplus and duplicate reports affect Fleet completeness. Updated the provenance seam, observability and architecture pages, and index. (`CHANGELOG.md:3-9 "1.2.18"`, `tests/guardian-fleet-observability.test.js:341-370 "surplus"`)

@@ -1060,13 +1060,13 @@ test("malformed, late, out-of-order and partial resilience streams fall back whi
   const thirdScenario = page.locator(".resilience-scenario").nth(2);
   await thirdScenario.click();
   await expect(page.locator('[data-receipt="subject"]')).toHaveText(
-    "bounder-ground-002 (recorded as bounder-bravo)",
+    "bounder-bravo · Fleet laboratory",
   );
   await page.evaluate((event) => {
     window.__bounderTestSources[1].emit("resilience", JSON.stringify(event));
   }, events[1]);
   await expect(page.locator('[data-receipt="subject"]')).toHaveText(
-    "bounder-ground-002 (recorded as bounder-bravo)",
+    "bounder-bravo · Fleet laboratory",
   );
 
   if ((await page.locator("#fault-replay").getAttribute("open")) === null)
@@ -1213,7 +1213,7 @@ test("resilience transport controls and the scrubber move the console through re
   await expect(currentCode).toHaveText("policy_active");
   await expect(eventTime).toHaveText("0.00 s");
   await expect(page.locator('[data-receipt="subject"]')).toHaveText(
-    "bounder-aerial-001 (recorded as bounder-alpha)",
+    "bounder-alpha · Fleet laboratory",
   );
 
   // A replay that has finished stays finished: hiding the page must not call it paused.

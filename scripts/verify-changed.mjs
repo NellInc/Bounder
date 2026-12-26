@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { checkChanged } from "./check-changed.mjs";
 import { isMainModule, loadSystemModel, repositoryRoot } from "./lib/system-model.mjs";
-import { DEFAULT_VERIFICATION_PHASES, executeVerificationPhase, reportPhaseFailure } from "./verify.mjs";
+import { CHECKOUT_INTEGRATION_LIMIT, DEFAULT_VERIFICATION_PHASES, executeVerificationPhase, reportPhaseFailure } from "./verify.mjs";
 
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 
@@ -86,11 +86,12 @@ export async function verifyChanged(args = process.argv.slice(2), {
       id: phase.id,
       command: [phase.command, ...phase.args],
       exit_code: result.exit_code,
+      signal: result.signal || null,
       timed_out: Boolean(result.timed_out),
       duration_ms: result.duration_ms,
       log_sha256: hash(source)
     });
-    success = result.exit_code === 0 && !result.timed_out;
+    success = result.exit_code === 0 && !result.timed_out && !result.signal;
     if (!success) reportPhaseFailure(logger, `changed:${phase.id}`, source);
   }
   const receipt = {
@@ -100,6 +101,7 @@ export async function verifyChanged(args = process.argv.slice(2), {
     plan,
     phases: results,
     skipped,
+    unverified: [CHECKOUT_INTEGRATION_LIMIT],
     success
   };
   const source = `${JSON.stringify(receipt, null, 2)}\n`;

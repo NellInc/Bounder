@@ -16,6 +16,7 @@ import {
   isolatedProducerWorktree,
   parseProducerArguments,
   validateRecordInventory,
+  verifyCommittedInputs,
   verifyProducerDerivation,
   verifyRecordInventory,
   verifyProducerExport
@@ -51,7 +52,7 @@ test("producer record inventories reject ambiguity", () => {
   assert.throws(() => validateRecordInventory([{ path: "a", bytes: 1, sha256: "bad" }], "fixture"), /digest/);
 });
 
-test("producer export verification checks exact contracts, outputs, hashes, and commit", async () => {
+test("producer export verification checks exact contracts, outputs, hashes, and commit", async (t) => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "bounder-producer-export-"));
   const siteRoot = path.join(temporary, "site");
   const exportRoot = path.join(temporary, "export");
@@ -78,7 +79,27 @@ test("producer export verification checks exact contracts, outputs, hashes, and 
   }
   const producerFixture = "producer/creedspace-fleet-evidence.v1.json";
   await writeFile(path.join(exportRoot, producerFixture), "{}\n");
-  const commit = "a".repeat(40);
+  t.after(() => rm(temporary, { recursive: true, force: true }));
+  const producerRoot = path.join(temporary, "producer");
+  const input = "scripts/export-website-artifacts.py";
+  await mkdir(path.join(producerRoot, "scripts"), { recursive: true });
+  await writeFile(path.join(producerRoot, input), Buffer.from([255, 0, 10]));
+  await symlink(input, path.join(producerRoot, "linked"));
+  const git = (...args) => execFileAsync("/usr/bin/git", ["-C", producerRoot, ...args]);
+  await git("init", "-q");
+  await git("add", ".");
+  await git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "fixture");
+  const commit = (await git("rev-parse", "HEAD")).stdout.trim();
+  const declared = await record(producerRoot, input);
+  await writeFile(path.join(producerRoot, input), "different checkout bytes");
+  for (const name of ["linked", "missing", "scripts"]) {
+    await assert.rejects(verifyCommittedInputs(producerRoot, commit, [{ ...declared, path: name }]), /committed regular file/);
+  }
+  for (const name of ["scripts//name", "./name", "scripts/../name", "/path", ":path", "a".repeat(4097)]) {
+    await assert.rejects(verifyCommittedInputs(producerRoot, commit, [{ ...declared, path: name }]), /unsafe/);
+  }
+  await assert.rejects(verifyCommittedInputs(producerRoot, commit, [declared, declared]), /duplicate/);
+  await assert.rejects(verifyCommittedInputs(producerRoot, "HEAD", [declared]), /pinned revision/);
   const contracts = [];
   for (const name of SHARED_CONTRACTS) contracts.push(await record(exportRoot, `schemas/${name}`));
   contracts.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
@@ -89,13 +110,21 @@ test("producer export verification checks exact contracts, outputs, hashes, and 
     producer_source: { repository: PRODUCER_REPOSITORY, commit, clean: true },
     generator: { id: "bounder-website-evidence-export", version: "1", entrypoint: "scripts/export-website-artifacts.py" },
     toolchain: { go_module: "go 1.25.14", python: "python 3" },
-    inputs: [{ path: "scripts/export-website-artifacts.py", bytes: 1, sha256: "0".repeat(64) }],
+    inputs: [declared],
     contracts,
     outputs
   };
   await writeFile(path.join(exportRoot, "bounder-evidence-provenance.v1.json"), `${JSON.stringify(provenance, null, 2)}\n`);
-  const verified = await verifyProducerExport({ siteRoot, exportRoot, expectedCommit: commit });
+  const verify = () => verifyProducerExport({ siteRoot, exportRoot, producerRoot, expectedCommit: commit });
+  const verified = await verify();
   assert.equal(verified.provenance.producer_source.commit, commit);
+  for (const [change, pattern] of [[{ sha256: "0".repeat(64) }, /input hash mismatch/], [{ bytes: 1 }, /input size mismatch/]]) {
+    await writeFile(path.join(exportRoot, "bounder-evidence-provenance.v1.json"), JSON.stringify({
+      ...provenance, inputs: [{ ...declared, ...change }]
+    }));
+    await assert.rejects(verify(), pattern);
+  }
+  await writeFile(path.join(exportRoot, "bounder-evidence-provenance.v1.json"), JSON.stringify(provenance));
 
   await writeFile(path.join(exportRoot, PUBLISHED_OUTPUTS[0]), "drift\n");
   await assert.rejects(verifyProducerExport({ siteRoot, exportRoot, expectedCommit: commit }), /hash mismatch/);
@@ -245,7 +274,8 @@ test("producer derivation orchestration emits an atomic receipt and always remov
       assert.match(options.cwd, /\.work-[^/]+\/producer$/u);
       return { stdout: "generated\n", stderr: "" };
     },
-    exportVerifier: async ({ expectedCommit }) => {
+    exportVerifier: async ({ producerRoot, expectedCommit }) => {
+      assert.equal(producerRoot, producer.root);
       assert.equal(expectedCommit, producer.commit);
       return { provenance, provenance_sha256: "e".repeat(64) };
     },
@@ -253,6 +283,7 @@ test("producer derivation orchestration emits an atomic receipt and always remov
     clock: () => times.shift()
   });
   assert.equal(result.receipt.success, true);
+  assert.equal(result.receipt.version, "bounder-producer-derivation-verification/v2");
   assert.equal(result.receipt.producer_statement, provenance);
   assert.equal(JSON.parse(await readFile(path.join(outputRoot, "latest.json"), "utf8")).producer.commit, producer.commit);
   assert.equal((await readdir(outputRoot)).some((name) => name.startsWith(".work-")), false);
@@ -271,34 +302,36 @@ test("producer derivation orchestration emits an atomic receipt and always remov
   assert.equal(disposed, 2, "the isolated worktree is disposed when the generator fails");
 });
 
-test("the generator runs in a fresh worktree of the inspected commit that ignored local files cannot reach", async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "bounder-producer-worktree-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  const checkoutRoot = path.join(root, "checkout");
-  await mkdir(checkoutRoot);
-  const git = (...args) => execFileAsync("/usr/bin/git", ["-C", checkoutRoot, ...args]);
-  await git("init", "-q");
-  await git("config", "user.email", "test@example.com");
-  await git("config", "user.name", "Test");
-  await writeFile(path.join(checkoutRoot, ".gitignore"), ".env\n");
-  await writeFile(path.join(checkoutRoot, "tracked"), "one\n");
-  await git("add", ".");
-  await git("commit", "-qm", "fixture");
-  await writeFile(path.join(checkoutRoot, ".env"), "LOCAL_OVERRIDE=1\n");
-  const commit = (await git("rev-parse", "HEAD")).stdout.trim();
-  const scratchParent = path.join(root, "scratch");
-  await mkdir(scratchParent);
-
-  const workspace = await isolatedProducerWorktree({ producer: { root: checkoutRoot, commit }, scratchParent });
-  assert.equal(await readFile(path.join(workspace.root, "tracked"), "utf8"), "one\n");
-  await assert.rejects(() => readFile(path.join(workspace.root, ".env")), /ENOENT/);
+test("isolated producer workspace pins the commit, checks tracked dirt and prunes on cleanup failure", async () => {
+  const producer = { root: "/fixture", commit: "a".repeat(40) };
+  const calls = [];
+  let head = producer.commit;
+  let status = "";
+  const gitRunner = async (root, args) => {
+    calls.push([root, ...args]);
+    if (args[0] === "rev-parse") return head;
+    if (args[0] === "status") return status;
+    if (args[1] === "remove") throw new Error("remove failed");
+  };
+  const workspace = await isolatedProducerWorktree({ producer, scratchParent: "/scratch", gitRunner });
+  const root = "/scratch/producer";
+  assert.equal(workspace.root, root);
   await workspace.assertUnchanged();
-  await writeFile(path.join(workspace.root, "tracked"), "rewritten by the generator\n");
-  await assert.rejects(() => workspace.assertUnchanged(), /modified its source checkout/);
-  await workspace.dispose();
-  const worktrees = (await git("worktree", "list", "--porcelain")).stdout.match(/^worktree /gmu) || [];
-  assert.equal(worktrees.length, 1, "the temporary worktree is removed and pruned");
-  assert.equal(await readFile(path.join(checkoutRoot, ".env"), "utf8"), "LOCAL_OVERRIDE=1\n", "the live checkout is untouched");
+  assert.deepEqual(calls, [
+    [producer.root, "worktree", "add", "--detach", "--quiet", root, producer.commit],
+    [root, "rev-parse", "HEAD"],
+    [root, "status", "--porcelain=v1", "--untracked-files=no"]
+  ]);
+  head = "b".repeat(40);
+  await assert.rejects(workspace.assertUnchanged(), /modified its source checkout/);
+  head = producer.commit;
+  status = " M tracked";
+  await assert.rejects(workspace.assertUnchanged(), /modified its source checkout/);
+  await assert.rejects(workspace.dispose(), /remove failed/);
+  assert.deepEqual(calls.slice(-2), [
+    [producer.root, "worktree", "remove", "--force", root],
+    [producer.root, "worktree", "prune"]
+  ]);
 });
 
 test("producer command arguments accept an explicit path or environment and reject ambiguity", () => {

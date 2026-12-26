@@ -130,8 +130,8 @@ Selecting a JSON file reads its contents in the browser and does not upload it. 
 ## Guardian and Fleet observability
 
 Heartbeats, Fleet snapshots, and transition events describe operational state.
-They never grant, broaden, or revoke permission. A missed heartbeat changes the
-Fleet classification to unreachable; the Guardian continues to derive local
+They never grant, broaden, or revoke permission. Expiry makes the Guardian unreachable
+to Fleet. The Guardian continues to derive local
 authority only from its verified policy, evidence freshness, checkpoint floor,
 and continuity lease.
 
@@ -146,7 +146,13 @@ classifies a heartbeat needs the time Fleet received it, which the replay guard
 records and returns from `receiveTimes()`, and refuses to classify without it.
 A heartbeat stops counting at the earlier of its declared expiry and its receive
 time plus the 90-second validity window, so a Guardian clock running fast cannot
-extend its own reachability.
+extend its own reachability. Supply the outgoing heartbeat to
+`planHeartbeatDelay` to reserve two jittered intervals and a delivery margin
+(default one second) inside its lifetime. A single lost report is tolerated
+when both intervals use the same bound and delivery stays within that margin.
+Without the heartbeat, scheduling assumes the full validity window. Quarantine
+accepts up to twice the configured Fleet maximum and rejects every copy of
+a duplicate, preserving unrelated observations.
 
 In the reference model, the public continuity projection contains only
 aggregate counts and is emitted only from a complete, healthy 100-Guardian
@@ -159,6 +165,43 @@ Fleet cycle of about 47 seconds. Browsers accept a signed lease of at most 30
 minutes. The reference state model and performance budgets are software
 integration proof; deployed Guardian timing, Fleet capacity, and physical
 safety remain unverified.
+
+## Optional advisory review
+
+No site page calls an advisory provider. Integrators must choose an `exportPolicy`
+before sending any review to Gemini or OpenRouter. A missing or unknown policy
+returns a hold without a request. The deterministic interlock runs first and
+its denials never trigger provider calls.
+
+* `fleet-summary-v1` sends heartbeat counts by state, receipt counts by outcome
+  and a recognized proposed action when available. It omits operator notes,
+  identities, timestamps, evidence, local state and raw records.
+* `mission-brief-v1` adds a fenced operator brief of 1 to 2,000 characters to
+  the same projection. Mission review and interlock pre-screening require this
+  policy. The caller must first remove private details and approve that text
+  for the chosen provider. The module sends the brief verbatim.
+
+Both policies use fixed public question templates. Caller descriptions and
+policy values stay local. Unsupported question names cause a hold. The same
+policy applies to every batch item. The optional backup receives the same
+projected input plus the primary action and anomaly and hazard scores.
+Review of a summary cannot establish compliance with private policy limits.
+
+Backup review defaults off. A score of 0.5 or higher imposes at least
+`hold_verify`. The strongest applicable action wins.
+
+| Priority | Advisory action |
+| --- | --- |
+| 4 (highest) | `emergency_halt` |
+| 3 | `escalate_operator` |
+| 2 | `hold_verify` |
+| 1 | `clear` |
+
+Provider failure imposes at least a hold and preserves any stronger primary
+action. The primary and backup actions carry their own confidence scores.
+`triage_confidence` follows the winning source, preferring the primary on ties.
+A threshold hold without a matching verdict or an unscored backup has no
+confidence estimate. These recommendations never grant actuator authority.
 
 ## Platform adapters
 

@@ -3,12 +3,12 @@
 <!-- wiki:type = system -->
 <!-- wiki:scope = bounder -->
 <!-- wiki:created = 2026-08-31 -->
-<!-- wiki:updated = 2026-12-24 -->
+<!-- wiki:updated = 2026-12-26 -->
 <!-- wiki:status = active -->
 
 ## Summary
 
-Bounder is a system of narrowing authority, local decision, safe physical response, auditable evidence, public demonstration, and release assurance. The public website in this repository is the presentation and publication projection of that system. It verifies and displays evidence; it carries no actuator transport and does not originate operational authority. (`README.md:161-166 "The simulator never decides whether a scenario is allowed."`; `guides/INTEGRATION.md:7-14`; `SECURITY.md:3-10`)
+Bounder is a system of narrowing authority, local decision, safe physical response, auditable evidence, public demonstration, and release assurance. The public website in this repository is the presentation and publication projection of that system. It verifies and displays evidence; it carries no actuator transport and does not originate operational authority. (`README.md:168-173 "The simulator never decides whether a scenario is allowed."`; `guides/INTEGRATION.md:7-14`; `SECURITY.md:3-10`)
 
 ## North Star
 
@@ -41,7 +41,7 @@ device-specific safe response
                     release and live proof
 ```
 
-The policy envelope is bound to exact signed bytes, issuer, subject, sequence, and time. The adapter receives a bounded result and owns the platform-specific safe response. Audit delivery cannot change the local decision. (`guides/INTEGRATION.md:9-14`; `guides/INTEGRATION.md:174 "An adapter should be narrow, deterministic, separately tested, and fail safe"`; `guides/INTEGRATION.md:181 "Audit delivery failure cannot change the local decision."`)
+The policy envelope is bound to exact signed bytes, issuer, subject, sequence, and time. The adapter receives a bounded result and owns the platform-specific safe response. Audit delivery cannot change the local decision. (`guides/INTEGRATION.md:9-14`; `guides/INTEGRATION.md:217 "An adapter should be narrow, deterministic, separately tested, and fail safe"`; `guides/INTEGRATION.md:224 "Audit delivery failure cannot change the local decision."`)
 
 ## Abstraction Tower
 
@@ -57,7 +57,7 @@ The policy envelope is bound to exact signed bytes, issuer, subject, sequence, a
 | 7. Publication assurance | Which exact source bytes became the site? | Allowlisted source tree | Byte-checked `_site` artifact and release record | Site repository and CI | No deployment |
 | 8. Live assurance | What is actually reachable now? | Deployed bytes and live evidence | Time-bounded operational observation | Hosting and evidence services | Unverified current state |
 
-Levels 1 through 5 follow the published authority flow and fail-safe invariants. Levels 6 through 8 are the website and release projection implemented by this repository. (`guides/INTEGRATION.md:7-27`; `README.md:96-127`; `.github/workflows/deploy-pages.yml:19-58`)
+Levels 1 through 5 follow the published authority flow and fail-safe invariants. Levels 6 through 8 are the website and release projection implemented by this repository. (`guides/INTEGRATION.md:7-27`; `README.md:96-127`; `.github/workflows/deploy-pages.yml:19-62`)
 
 ## System Planes
 
@@ -71,13 +71,13 @@ Authority flows downward through a closed policy schema, exact signature verific
 
 Receipts, Fleet audit records, checkpoints, resilience events, recorded pilots, and continuity envelopes describe decisions and system health. They are evidence about authority use. They are never authority for a new physical action. (`guides/INTEGRATION.md:133 "They never grant, broaden, or revoke permission."`; `runtime/simulator/contracts-core.js:148-164`; `continuity-evidence.js:84-126 "validateContinuityEvidence"`; `continuity-evidence.js:160 "verifyContinuityEnvelope"`)
 
-Private Guardian heartbeats, Fleet snapshots, and Fleet transition events extend this plane with operational diagnosis. Their state classifications remain observational and cannot substitute for local policy, evidence, checkpoint, or lease rules. (`runtime/observability/guardian-fleet-state.js:185-230 "deriveGuardianStateUnchecked"`; `runtime/observability/guardian-fleet-state.js:358-445 "createGuardianHeartbeatGuard"`)
+Private Guardian heartbeats, Fleet snapshots, and Fleet transition events extend this plane with operational diagnosis. Their state classifications remain observational and cannot substitute for local policy, evidence, checkpoint, or lease rules. (`tests/guardian-fleet-observability.test.js:74-125 "heartbeat validation derives"`; `tests/guardian-fleet-observability.test.js:157-184 "createGuardianHeartbeatGuard"`)
 
 ### Presentation plane
 
-The simulator loads recorded receipts, optional Fleet evidence, local resilience timelines, a bounded live stream, and a signed continuity feed. Its visual controls select, replay, and verify evidence. They do not recompute the canonical operational decision. (`README.md:32-47`; `simulator/controller.js:1840 "loadReceiptBundle"`; `simulator/controller.js:777 "loadPilotEvidence"`)
+The simulator loads recorded receipts, optional Fleet evidence, local resilience timelines, a bounded live stream, and a signed continuity feed. Its visual controls select, replay, and verify evidence. They do not recompute the canonical operational decision. (`README.md:32-47`; `simulator/controller.js:1706 "loadReceiptBundle"`; `simulator/controller.js:646 "loadPilotEvidence"`)
 
-The presentation seams own their own mounting. `simulator.html` loads `ui/policy-roundtrip-panel.js` directly, and that UI module is the only thing that calls `bootstrapPolicyRoundTrip`; importing `runtime/policy/core.js` now has no DOM side effect. `staging-feed.js` likewise imports `parseStrictJSON` from the narrow `runtime/json/policy-json.js` seam rather than from the policy facade. (`simulator.html:400 "ui/policy-roundtrip-panel.js"`; `ui/policy-roundtrip-panel.js:5-6 "The UI seam owns mounting the panel."`; `staging-feed.js:1 "runtime/json/policy-json.js"`)
+The presentation seams own their own mounting. `simulator.html` loads `ui/policy-roundtrip-panel.js` directly, and that UI module is the only thing that calls `bootstrapPolicyRoundTrip`; importing `runtime/policy/core.js` now has no DOM side effect. `staging-feed.js` likewise imports `parseStrictJSON` from the narrow `runtime/json/policy-json.js` seam rather than from the policy facade. (`simulator.html:404 "ui/policy-roundtrip-panel.js"`; `ui/policy-roundtrip-panel.js:5-6 "The UI seam owns mounting the panel."`; `staging-feed.js:1 "runtime/json/policy-json.js"`)
 
 ### Assurance plane
 
@@ -107,7 +107,7 @@ This checkout is the public site repository. It contains static HTML, browser Ja
 
 Brand source material lives in `design/brand-source/`. It records the descent of the shipped marks in `assets/` and sits outside the publication allowlist, so it never reaches the built artifact. (`design/brand-source/README.md:3-5 "outside the publication"`; `scripts/build-site.mjs:10-19 "canonicalPublicPaths"`)
 
-The public instructions verify producer derivation rather than regenerating and copying. `npm run verify:producer` runs against an explicit clean producer checkout supplied through `BOUNDER_PRODUCER_ROOT` or `--producer-root`, re-derives the three published outputs, and compares the thirteen shared contracts byte for byte; its receipt is what manifest v2 imports as producer provenance. (`README.md:170-180 "The path is not discovered"`; `README.md:144`; `scripts/verify-producer-derivation.mjs:13-31`)
+The public instructions verify producer derivation rather than regenerating and copying. `npm run verify:producer` runs against an explicit clean producer checkout supplied through `BOUNDER_PRODUCER_ROOT` or `--producer-root`, re-derives the three published outputs, and compares the thirteen shared contracts byte for byte; its receipt is what manifest v2 imports as producer provenance. (`README.md:183-193 "The path is not discovered"`; `README.md:144`; `scripts/verify-producer-derivation.mjs:13-31`)
 
 The system descriptor separately lists `../Bounder-from-org-agent-ergonomic` and `../Bounder-Drone` as local producer discovery candidates. They serve read-only orientation in `npm run inspect` only; the derivation gate never consults them and fails fast without an explicit root. (`system/bounder-system.v1.json:24-27`; `scripts/system-inspect.mjs:91-94 "local_discovery"`)
 
@@ -122,7 +122,7 @@ The target provenance model must carry two identities:
 
 Historical manifests remain immutable. Manifest v2 adds this distinction for new releases without rewriting prior records.
 
-The Go producer identity is no longer open. Manifest v2 names it as the `decision_producer` role at private `NellInc/Bounder-from-org` at a full commit. Historical manifests v1.1.2 to v1.2.4 remain byte-immutable and retain producer commit `d058ae1` (which was never merged to `master`; its contract change was later merged on `master` for v1.2.5 onwards). The derivation receipt records which remote-tracking refs contain the producer commit, and sealing refuses any commit that the run did not see on `origin/master`. The system descriptor carries this standing note alongside the remaining open boundary: public reproducibility still requires producer access or a future public mirror or reviewable source bundle. (`release/bounder-reference-v1.1.1.manifest.json:11-16 "decision_producer"`; `system/bounder-system.v1.json:1690 "never merged to master"`; `scripts/generate-release-manifest-v2.mjs:206-208 "default_ref_contains_commit"`)
+The Go producer identity is no longer open. Manifest v2 names it as the `decision_producer` role at private `NellInc/Bounder-from-org` at a full commit. Historical manifests v1.1.2 to v1.2.4 remain byte-immutable and retain producer commit `d058ae1` (which was never merged to `master`; its contract change was later merged on `master` for v1.2.5 onwards). The derivation receipt records which remote-tracking refs contain the producer commit, and sealing refuses any commit that the run did not see on `origin/master`. The system descriptor carries this standing note alongside the remaining open boundary: public reproducibility still requires producer access or a future public mirror or reviewable source bundle. (`release/bounder-reference-v1.1.1.manifest.json:11-16 "decision_producer"`; `system/bounder-system.v1.json:1738 "never merged to master"`; `scripts/generate-release-manifest-v2.mjs:204-206 "default_ref_contains_commit"`)
 
 ## Evidence State Model
 
@@ -137,20 +137,20 @@ Every evidence surface should expose one of these mutually exclusive states:
 | `LIVE_INVALID` | Live evidence failed transport, signature, shape, identity, or ordering | Reject it and retain the local safe state |
 | `AUTHORITY_HELD` | Valid evidence describes a policy or continuity state that cannot grant current permission | Show the reason for hold without converting evidence into authority |
 
-This vocabulary consolidates states already represented by the continuity lease, staging fallback, receipt readiness, policy validity, and simulator fail-closed behavior. (`continuity-evidence.js:396 "createContinuityLeaseController"`; `continuity-evidence.js:497 "classifyContinuityFailure"`; `staging-feed.js:438 "loadPilotEvidence"`; `runtime/policy/presentation-state.js:31 "classifyAuthority"`; `simulator-fallback.js:307 "failClosed"`)
+This vocabulary consolidates states already represented by the continuity lease, staging fallback, receipt readiness, policy validity, and simulator fail-closed behavior. (`continuity-evidence.js:396 "createContinuityLeaseController"`; `continuity-evidence.js:497 "classifyContinuityFailure"`; `staging-feed.js:438 "loadPilotEvidence"`; `runtime/policy/presentation-state.js:31 "classifyAuthority"`; `simulator-fallback.js:292 "failClosed"`)
 
 ## Cross-Layer Invariants
 
 1. Policy bytes are verified before parsing can influence authority. (`guides/INTEGRATION.md:9-12`)
-2. A stale, replayed, malformed, foreign, or unverified policy grants no new permission. (`guides/INTEGRATION.md:180 "Signature failure preserves the last verified unexpired policy and never broadens authority."`)
+2. A stale, replayed, malformed, foreign, or unverified policy grants no new permission. (`guides/INTEGRATION.md:223 "Signature failure preserves the last verified unexpired policy and never broadens authority."`)
 3. Evidence failure cannot broaden a decision. (`SECURITY.md:28`)
 4. Browser interaction cannot mint an operational receipt. (`guides/INTEGRATION.md:86-90 "The browser does not create authority or mint a deployment receipt."`)
-5. Simulator controls remain disabled until their own required evidence is ready. (`simulator/controller.js:1835 "setScenarioControlsEnabled"`; `simulator/controller.js:1757 "Receipt fixture unavailable"`)
+5. Simulator controls remain disabled until their own required evidence is ready. (`simulator/controller.js:1701 "setScenarioControlsEnabled"`; `simulator/controller.js:1594 "Receipt fixture unavailable"`)
 6. Recorded, live, source, deployment, physical, and human assurance remain separately labelled. (`SECURITY.md:43-45 "Passing software tests does not establish any of those properties."`)
 7. Public artifacts come only from the explicit allowlist and are checked byte for byte after assembly. (`scripts/build-site.mjs:10-19 "canonicalPublicPaths"`; `scripts/build-site.mjs:364-376`)
 8. A release record identifies both the producer lineage and publisher lineage before it claims derivation from the canonical engine. This is the target rule introduced by this design.
-9. Heartbeat loss can change Fleet observation but cannot broaden or revoke local authority by itself. (`runtime/observability/guardian-fleet-state.js:338-357 "classifyValidatedGuardianHeartbeat"`; `guides/INTEGRATION.md:133 "They never grant, broaden, or revoke permission."`)
-10. Public continuity can be projected only from a complete healthy privacy-safe aggregate. (`runtime/observability/guardian-fleet-state.js:715-775 "projectPublicContinuity"`)
+9. Heartbeat loss can change Fleet observation but cannot broaden or revoke local authority by itself. (`tests/guardian-fleet-observability.test.js:273-309 "a healthy Fleet"`; `guides/INTEGRATION.md:133 "They never grant, broaden, or revoke permission."`)
+10. Public continuity can be projected only from a complete healthy privacy-safe aggregate. (`tests/guardian-fleet-observability.test.js:233-271 "projectPublicContinuity"`)
 
 ## Working If
 

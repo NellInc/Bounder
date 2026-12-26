@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { loadNb3TownAtlas } from "../simulator/nb3-atlas-loader.js";
 import * as THREE from "../vendor/three/three.module.min.js";
 import {
   BUILDING_SPECS,
@@ -385,4 +387,90 @@ test("scene objects are sized from one metres-per-unit scale", () => {
   assert.ok(metres(1.7) < 1.12 * 0.6);
   assert.ok(metres(4.4) > metres(1.7) * 2);
   assert.ok(Math.abs(metres(3.024) - 1.12) < 1e-9);
+});
+
+const atlasScene = () => {
+  const manifest = JSON.parse(readFileSync(new URL("../assets/nb3-town-atlas.json", import.meta.url)));
+  const scene = new THREE.Scene();
+  const windows = new THREE.Group();
+  windows.userData.nb3HideWhenAtlas = true;
+  scene.add(windows);
+  const buildings = BUILDING_SPECS.map((footprint) => {
+    const group = new THREE.Group();
+    group.userData = { name: footprint.name, footprint };
+    for (const part of ["facade", "roof"]) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+      mesh.userData.nb3Part = part;
+      if (part === "roof") mesh.geometry.deleteAttribute("uv");
+      group.add(mesh);
+    }
+    scene.add(group);
+    return group;
+  });
+  const resources = new Map();
+  const track = (resource) => {
+    resources.set(resource, 0);
+    resource.addEventListener("dispose", () => resources.set(resource, resources.get(resource) + 1));
+    return resource;
+  };
+  const texture = new THREE.Texture();
+  texture.clone = () => track(new THREE.Texture());
+  const originals = buildings.flatMap((group) => group.children).map((mesh) => {
+    const material = mesh.material;
+    material.clone = () => track(new THREE.MeshStandardMaterial());
+    return [mesh, material];
+  });
+  const load = (onApplied) => loadNb3TownAtlas({
+    THREE, scene, townBuildings: buildings.slice(0, -1), onApplied,
+    fetchImpl: async () => ({ ok: true, text: async () => JSON.stringify(manifest) }),
+    textureLoader: { load: (_, resolve) => resolve(track(texture)) }
+  });
+  const checkRestored = () => {
+    assert.equal(windows.visible, true);
+    for (const [mesh, material] of originals) {
+      assert.equal(mesh.material, material);
+      assert.equal(mesh.geometry.hasAttribute("uv"), mesh.userData.nb3Part === "facade");
+    }
+    for (const count of resources.values()) assert.equal(count, 1);
+  };
+  return { load, checkRestored, manifest, buildings, windows, resources };
+};
+
+test("atlas checks every scene mapping before replacing procedural windows", async () => {
+  for (const fault of ["missing", "swapped", "geometry"]) {
+    const { load, manifest, buildings, resources, checkRestored } = atlasScene();
+    const last = buildings.at(-1);
+    const name = last.userData.name;
+    if (fault === "missing") delete manifest.buildings[name];
+    if (fault === "swapped") manifest.buildings[name].facade = manifest.buildings.Bakery.facade;
+    if (fault === "geometry") last.remove(last.children[0]);
+    assert.equal((await load()).reason, "atlas-fallback");
+    assert.ok(resources.size <= 1, "no material or texture clones before preflight passes");
+    checkRestored();
+  }
+});
+
+test("atlas restores materials, UVs and windows and disposes partial clones exactly once", async () => {
+  const { load, buildings, resources, checkRestored } = atlasScene();
+  buildings[1].children[0].material.clone = () => { throw new Error("clone failed"); };
+  assert.equal((await load()).reason, "atlas-fallback");
+  assert.equal(resources.size, 6);
+  checkRestored();
+});
+
+test("complete atlas restores cleanly on request or when the application callback fails", async () => {
+  for (const fail of [false, true]) {
+    const { load, buildings, windows, checkRestored } = atlasScene();
+    let applied;
+    const result = await load((summary) => {
+      applied = { count: summary.appliedBuildings, visible: windows.visible,
+        region: buildings[0].children[0].material.userData.nb3RegionId };
+      if (fail) throw new Error("callback failed");
+    });
+    assert.deepEqual(applied, { count: BUILDING_SPECS.length, visible: false, region: "building:bakery:facade" });
+    assert.equal(result.loaded, !fail);
+    result.restore?.();
+    result.restore?.();
+    checkRestored();
+  }
 });

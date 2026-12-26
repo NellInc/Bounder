@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 
-const [indexHtml, simulatorHtml, simulatorScript, simulatorStyles, styles] = await Promise.all([
+const [indexHtml, simulatorHtml, simulatorScript, resilienceView, simulatorStyles, styles] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readFile(new URL("../simulator.html", import.meta.url), "utf8"),
   readFile(new URL("../simulator/controller.js", import.meta.url), "utf8"),
+  readFile(new URL("../ui/resilience-view.js", import.meta.url), "utf8"),
   readFile(new URL("../simulator.css", import.meta.url), "utf8"),
   readFile(new URL("../styles.css", import.meta.url), "utf8")
 ]);
@@ -130,18 +132,19 @@ test("Guardian names the component consistently in simulator copy", () => {
   assert.doesNotMatch(simulatorScript, /"[^"]*\b(?:a|the|every|enrolled|older|single|Bounder) guardian\b[^"]*"/);
   assert.match(simulatorScript, /for every enrolled Guardian\./);
   assert.match(simulatorScript, /but older Guardian state\./);
-  assert.match(simulatorScript, /"Creed Space Fleet \+ Bounder Guardian"/);
+  assert.match(resilienceView, /"Creed Space Fleet \+ Bounder Guardian"/);
   // The Fleet toggle keeps one accessible name; aria-pressed carries its state.
   assert.doesNotMatch(simulatorScript, /"Single Guardian"/);
   assert.match(simulatorScript, /fleetButton\.setAttribute\("aria-pressed", String\(fleetMode\)\)/);
   assert.match(simulatorHtml, /data-action="fleet" aria-pressed="false" disabled>Fleet view<\/button>/);
 });
 
-test("rollback proof scenarios expose local and Fleet floors plus bounded authority", () => {
-  assert.match(simulatorHtml, /Rollback-proof checkpoint/);
-  assert.match(simulatorHtml, /data-resilience="local-floor"/);
-  assert.match(simulatorHtml, /data-resilience="fleet-floor"/);
-  assert.match(simulatorHtml, /data-resilience="lease"/);
+test("checkpoint replay exposes recorded events without inferring floors, lease duration or authority", () => {
+  assert.match(simulatorHtml, /Recorded checkpoint events/);
+  assert.match(simulatorHtml, /data-resilience="checkpoint-status">Ready/);
+  assert.match(simulatorHtml, /data-resilience="checkpoint-code">None/);
+  assert.match(simulatorHtml, /data-resilience="checkpoint-message">Awaiting replay/);
+  assert.doesNotMatch(simulatorHtml, /data-resilience="(?:local-floor|fleet-floor|lease|authority)"|05:00 lease/);
   assert.match(simulatorHtml, /creedspace-bounder-checkpoint-v1\.schema\.json/);
   assert.match(simulatorStyles, /\.continuity-proof\.is-held/);
 });
@@ -240,4 +243,24 @@ test("an unavailable Fleet leaves no Loading text and says so in the count", () 
     assert.equal(field.textContent, "Unavailable");
     assert.equal(field.title, undefined);
   }
+});
+
+test("only 3D visits prepare the mapped modules, and drawing starts before the optional Fleet join", () => {
+  const script = [...simulatorHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(([, body]) => body.includes("modulepreload"));
+  assert.ok(script && simulatorHtml.indexOf('<script type="importmap">') < script.index);
+  for (const [search, supported, count] of [["?webgl=off&embed=1", true, 0], ["", false, 0], ["?scenario=civilian", true, 3]]) {
+    const links = [];
+    const classes = [];
+    runInNewContext(script[1], {
+      location: { search }, URLSearchParams, HTMLScriptElement: { supports: (type) => supported && type === "importmap" },
+      document: {
+        documentElement: { classList: { add: (value) => classes.push(value) } },
+        createElement: (tag) => ({ tag }), head: { append: (link) => links.push(link) }
+      }
+    });
+    assert.equal(links.length, count);
+    assert.ok(links.every(({ tag, rel }) => tag === "link" && rel === "modulepreload"));
+    assert.deepEqual(classes, search.includes("embed=1") ? ["simulator-embed"] : []);
+  }
+  assert.match(simulatorScript, /const prepareScene = async[\s\S]*?bootstrapSettled = true;[\s\S]*?scheduleAnimation\(\);[\s\S]*?await prepareScene\([^)]+\);\s+const fleetResult = await fleetTask;/);
 });

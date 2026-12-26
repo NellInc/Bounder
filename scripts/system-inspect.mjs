@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import { gitChangedPaths, isMainModule, loadSystemModel, planForPaths, repositoryRoot } from "./lib/system-model.mjs";
+import { phaseFailure, VERIFICATION_VERSION } from "./verify.mjs";
 import { generateSystemViews } from "./generate-system-views.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -139,15 +140,7 @@ export async function inspectSystem({ root = repositoryRoot, clock = () => Date.
     .map(({ path }) => path)
     .filter((path) => !pinnedPaths.has(path));
   const changedPlan = planForPaths(model, repository.changed_paths);
-  let lastVerification = null;
-  try {
-    const receipt = JSON.parse(await readFile(join(root, "artifacts", "verification", "latest.json"), "utf8"));
-    lastVerification = {
-      success: receipt.success === true,
-      candidate: receipt.candidate || null,
-      duration_ms: Array.isArray(receipt.phases) ? receipt.phases.reduce((total, phase) => total + (Number.isSafeInteger(phase.duration_ms) ? phase.duration_ms : 0), 0) : null
-    };
-  } catch {}
+  const lastVerification = await inspectVerification(root);
   const provenanceFields = manifest.missing ? [] : [
     manifest.canonical_interlock || manifest.publisher_source,
     manifest.evidence_producers,
@@ -185,6 +178,51 @@ export async function inspectSystem({ root = repositoryRoot, clock = () => Date.
     holds: model.documentation.holds,
     next_safe_command: repository.dirty ? "npm run check:changed" : "npm run inspect -- --json"
   });
+}
+
+async function readInspectionJson(root, path) {
+  let bytes;
+  try {
+    bytes = await readFile(join(root, path));
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw new Error(`Cannot read ${path}: ${error.code}`, { cause: error });
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(bytes.toString("utf8"));
+  } catch {
+    throw new Error(`Invalid JSON in ${path}`);
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(`Expected JSON object in ${path}`);
+  }
+  return { bytes, parsed };
+}
+
+export async function inspectVerification(root) {
+  const evidence = await readInspectionJson(root, "artifacts/verification/latest.json");
+  if (!evidence) return null;
+  const { parsed: receipt } = evidence;
+  const phases = Array.isArray(receipt.phases) ? receipt.phases : [];
+  // Legacy receipts lack scope and some phase details. Never promote a focused
+  // run, an explicit phase failure, or an empty phase list to aggregate success.
+  const success = receipt.success === true &&
+    (receipt.version === VERIFICATION_VERSION
+      ? receipt.scope === "complete" && !phaseFailure(phases)
+      : receipt.version === undefined || receipt.version === "bounder-verification/v1") &&
+    (receipt.scope === undefined || receipt.scope === "complete") &&
+    phases.length > 0 && phases.every((phase) =>
+      phase && typeof phase.id === "string" && phase.id.length > 0 &&
+      (phase.exit_code === 0 || (receipt.scope === undefined && phase.exit_code === undefined)) &&
+      !phase.timed_out && !phase.signal);
+  const duration = phases.reduce((total, phase) =>
+    total + (Number.isSafeInteger(phase?.duration_ms) && phase.duration_ms >= 0 ? phase.duration_ms : 0), 0);
+  return {
+    success,
+    candidate: receipt.candidate || null,
+    duration_ms: phases.length && Number.isSafeInteger(duration) ? duration : null
+  };
 }
 
 export function renderInspectionHuman(report) {

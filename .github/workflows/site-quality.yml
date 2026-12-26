@@ -32,6 +32,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Run checkout integration
+        env:
+          BOUNDER_CHECKOUT_INTEGRATION: "1"
+        run: node --test tests/checkout.integration.js
       - name: Derive impact plan
         id: impact
         shell: bash
@@ -46,8 +50,7 @@ jobs:
           elif [[ "$EVENT_NAME" == "push" && "$PUSH_BASE" =~ ^[0-9a-f]{40}$ && "$PUSH_BASE" != "0000000000000000000000000000000000000000" ]]; then
             base="$PUSH_BASE"
           else
-            echo "full_verify=true" >> "$GITHUB_OUTPUT"
-            echo "browser=true" >> "$GITHUB_OUTPUT"
+            printf '%s\n' "full_verify=true" "atlas=true" "browser=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           node scripts/check-changed.mjs --base "$base" --json > "${RUNNER_TEMP}/bounder-impact.json"
@@ -56,9 +59,17 @@ jobs:
           node --input-type=module - "${RUNNER_TEMP}/bounder-impact.json" "$GITHUB_OUTPUT" <<'NODE'
           import { appendFileSync, readFileSync } from "node:fs";
           const plan = JSON.parse(readFileSync(process.argv[2], "utf8"));
+          const atlas = plan.commands.some((command) => ["atlas", "verify"].includes(command));
+          appendFileSync(process.argv[3], `atlas=${atlas}\n`);
           const browser = plan.commands.some((command) => ["browser", "verify"].includes(command));
           appendFileSync(process.argv[3], `browser=${browser}\n`);
           NODE
+      - name: Install pinned atlas test dependencies
+        if: ${{ steps.impact.outputs.atlas == 'true' }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/atlas-venv"
+          "$RUNNER_TEMP/atlas-venv/bin/python" -m pip install --only-binary=:all: --no-deps -r scripts/requirements-atlas.txt
+          echo "$RUNNER_TEMP/atlas-venv/bin" >> "$GITHUB_PATH"
       - name: Install Chrome when selected
         if: ${{ steps.impact.outputs.browser == 'true' }}
         run: command -v google-chrome >/dev/null 2>&1 || npx playwright install --with-deps chrome

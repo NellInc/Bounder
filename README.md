@@ -110,6 +110,11 @@ npm run verify:changed
 npm test
 npm run test:coverage
 
+# For atlas checks and complete verification, use Python 3.12 in an active
+# virtual environment. These tests use synthetic images and make no provider calls.
+python3 -m pip install --only-binary=:all: --no-deps -r scripts/requirements-atlas.txt
+npm run test:atlas
+
 # Browser-level responsive, accessibility, failure, and keyboard checks.
 npm run test:browser
 
@@ -203,6 +208,18 @@ GitHub Pages serves a deliberately allowlisted artifact assembled by
 automation are excluded. After a deployment, verify both
 `https://www.bounder.io/` and `https://bounder.io/`, the custom 404 page, the
 canonical metadata, and `/.well-known/security.txt`.
+
+An ordinary publication is labelled unsealed. A current manifest requires a
+clean source and matching build, a manifest-only commit B on A, and fresh
+producer confirmation on the protected runner. A merge may carry B unchanged.
+The v2 verification receipts bind the declared generator inputs to the producer
+commit and identify the exact derivation receipt used for A. Earlier receipts
+can establish matching published bytes only.
+
+After the smoke check, Pages runs `check:live` with `--parity <inventory.json>`
+against the verified upload inventory. It reports each outstanding mismatch,
+retries only pending files and accounts for `CNAME` separately as domain
+metadata. This observation spans the check interval.
 
 ### Design-lint status
 

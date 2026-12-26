@@ -499,7 +499,9 @@ function aggregateFleet({
   if (!Array.isArray(expectedGuardians) || expectedGuardians.length === 0 || expectedGuardians.length > budgets.fleet_max_guardians) {
     throw new Error("expected Guardian inventory is invalid");
   }
-  if (!Array.isArray(heartbeats) || heartbeats.length > expectedGuardians.length) throw new Error("Fleet heartbeat collection is invalid");
+  // Quarantine has room for one extra full fleet of retries, even at maximum inventory.
+  const batchLimit = quarantine ? 2 * budgets.fleet_max_guardians : expectedGuardians.length;
+  if (!Array.isArray(heartbeats) || heartbeats.length > batchLimit) throw new Error("Fleet heartbeat collection is invalid");
 
   const expectedById = new Map();
   const platformCounts = emptyCounts(PLATFORMS);
@@ -633,8 +635,8 @@ export function aggregateFleetSnapshot(input) {
 /**
  * Quarantining aggregation: a heartbeat that fails validation, names an unknown Guardian or the
  * wrong Fleet or platform, has no Fleet receive time, or duplicates another Guardian's heartbeat
- * is set aside, and that Guardian counts as missing. The cycle still produces a snapshot, but one
- * that cannot be complete or healthy. `rejected` is Fleet-private and never enters the snapshot.
+ * is set aside. All copies of a duplicate are rejected. Completeness counts only expected
+ * Guardians, so an extra foreign report alone does not change it. `rejected` stays Fleet-private.
  */
 export function aggregateFleetObservations(input) {
   const { snapshot, rejected } = aggregateFleet(input, { quarantine: true });
@@ -891,11 +893,15 @@ export function validateFleetEvent(value, { budgets: budgetOverrides = {} } = {}
   return deepFreeze(event);
 }
 
+// Supply the heartbeat being sent for shorter lifetimes. Legacy callers assume the full
+// validity window and no transport delay. Both intervals must use the same lifetime bound.
 export function planHeartbeatDelay({
   state,
   consecutiveHealthy = 0,
   stateChanged = false,
   jitterUnit = 0,
+  heartbeat,
+  deliveryMarginMs = heartbeat === undefined ? 0 : 1_000,
   budgets: budgetOverrides = {}
 }) {
   const budgets = validateObservabilityBudgets(budgetOverrides);
@@ -905,13 +911,24 @@ export function planHeartbeatDelay({
   if (typeof jitterUnit !== "number" || !Number.isFinite(jitterUnit) || jitterUnit < -1 || jitterUnit > 1) {
     throw new Error("heartbeat jitter input is invalid");
   }
+  assertSafeInteger(deliveryMarginMs, "heartbeat delivery margin");
+  let lifetimeMs = budgets.heartbeat_validity_ms;
+  if (heartbeat !== undefined) {
+    const start = parseObservabilityTimestampNs(heartbeat?.generated_at, "heartbeat generated_at");
+    const end = parseObservabilityTimestampNs(heartbeat?.expires_at, "heartbeat expires_at");
+    if (end <= start) throw new Error("heartbeat schedule lifetime is invalid");
+    lifetimeMs = Math.min(lifetimeMs, Number((end - start) / NS_PER_MS));
+  }
   if (stateChanged) return 0;
   const base = state === "healthy"
     ? (consecutiveHealthy >= 10 ? budgets.stable_interval_ms : budgets.healthy_interval_ms)
     : budgets.attention_interval_ms;
-  const delay = Math.round(base * (1 + jitterUnit * budgets.jitter_fraction));
-  if (delay >= budgets.heartbeat_validity_ms) throw new Error("heartbeat schedule exceeds the validity window");
-  return delay;
+  // Expiry is exclusive. Reserve a millisecond before dividing the available time across
+  // two intervals, then reduce the base before applying jitter so reports remain staggered.
+  const maximumDelay = Math.floor((lifetimeMs - deliveryMarginMs - 1) / 2);
+  if (maximumDelay < 1) throw new Error("heartbeat lifetime cannot tolerate one lost report and delivery margin");
+  const safeBase = Math.min(base, maximumDelay / (1 + budgets.jitter_fraction));
+  return Math.max(1, Math.min(maximumDelay, Math.round(safeBase * (1 + jitterUnit * budgets.jitter_fraction))));
 }
 
 function decodeCanonicalBase64(value, label, maxBytes) {

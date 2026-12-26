@@ -1,6 +1,12 @@
 # Changelog
 
-## 1.2.17 · 2026-12-25 (source candidate, unsealed)
+## 1.2.18 · 2026-12-26 (source candidate, unsealed)
+
+Fault links now wait for their own evidence, and the simulator separates laboratory exercises from pilot records. Both views show which events were recorded, including gaps in checkpoint detail. Ordinary scenarios can draw while Fleet loads. Text links skip the 3D preloads.
+
+Advisory review preserves the stronger hold and requires an explicit export policy. Fleet checks account for short lifetimes and duplicate reports. Verification distinguishes fresh producer evidence from matching bytes, checks release inventories and served files separately, and exercises varied Fleet workloads and the town atlas.
+
+## 1.2.17 · 2026-12-25 (published without a sealed manifest)
 
 The browser icon, home-screen icon and social card use the site's lime. They had kept the brighter one that 1.2.13 replaced. The caption under the 3D scene no longer explains the scene; on narrow screens it still holds the key. Development packages and GitHub Actions are updated; none of them ships with the site.
 

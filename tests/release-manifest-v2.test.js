@@ -61,12 +61,13 @@ async function makeManifestFixture(t) {
   const producerReceiptPath = join(receipts, "producer.json");
   const verificationReceiptPath = join(receipts, "verification.json");
   const producerReceipt = {
-    version: "bounder-producer-derivation-verification/v1",
+    version: "bounder-producer-derivation-verification/v2",
     success: true,
-    producer: { commit: producerCommit, default_ref_contains_commit: true },
+    publisher: { repository: "https://github.com/NellInc/Bounder", commit: publisherCommit },
+    producer: { repository: "https://github.com/NellInc/Bounder-from-org", commit: producerCommit, default_ref_contains_commit: true },
     producer_statement: {
       version: "bounder-evidence-provenance/v1",
-      producer_source: { repository: "https://github.com/NellInc/Bounder-from-org", commit: producerCommit },
+      producer_source: { repository: "https://github.com/NellInc/Bounder-from-org", commit: producerCommit, clean: true },
       generator: { entrypoint: "scripts/export-website-artifacts.py", version: "1" },
       inputs: [producerRecord],
       contracts: [fileRecord("schemas/shared-contract.schema.json", "{}\n")],
@@ -76,10 +77,17 @@ async function makeManifestFixture(t) {
   // A realistic complete receipt: every default phase passed, the full claim set, and the
   // producer tree the seal cites. A fixture without these would lock in the missing checks.
   const verificationReceipt = {
-    version: "bounder-verification/v1",
+    version: "bounder-verification/v2",
     scope: "complete",
     success: true,
-    candidate: { publisher_commit: publisherCommit, producer_commits: [producerCommit], dirty: false },
+    candidate: {
+      publisher_commit: publisherCommit, producer_commits: [producerCommit], dirty: false,
+      producer_receipt_status: {
+        present: true, classification: "fresh_derivation", reason: null,
+        producer_commit: producerCommit, publisher_commit: publisherCommit,
+        receipt_sha256: sha256(`${JSON.stringify(producerReceipt)}\n`)
+      }
+    },
     environment: { node: "v22.0.0" },
     phases: DEFAULT_VERIFICATION_PHASES.map(({ id }) => ({ id, exit_code: 0, signal: null, timed_out: false })),
     claims: [...COMPLETE_VERIFICATION_CLAIMS, ...PRODUCER_VERIFICATION_CLAIMS]
@@ -247,6 +255,12 @@ test("release manifest v2 rejects stale history, receipts, source identity, and 
   await assert.rejects(() => buildManifestV2(options), /no complete evidence statement/);
   await writeProducer((receipt) => { receipt.producer_statement.producer_source.commit = "b".repeat(40); });
   await assert.rejects(() => buildManifestV2(options), /commit disagreement/);
+  await writeProducer((receipt) => { receipt.publisher.commit = "b".repeat(40); });
+  await assert.rejects(() => buildManifestV2(options), /source identity mismatch/);
+  await writeProducer((receipt) => { receipt.finished_at = "2026-12-25T10:00:00Z"; });
+  await assert.rejects(() => buildManifestV2(options), /exact fresh producer receipt/);
+  await writeProducer((receipt) => { receipt.version = "bounder-producer-derivation-verification/v1"; });
+  await assert.rejects(() => buildManifestV2(options), /not a successful/);
   // discovery_ref "master" must be true of the producer commit when the seal is made.
   for (const mutate of [
     (receipt) => { receipt.producer.default_ref_contains_commit = false; },
@@ -262,6 +276,13 @@ test("release manifest v2 rejects stale history, receipts, source identity, and 
     mutate(receipt);
     await writeFile(fixture.verificationReceiptPath, `${JSON.stringify(receipt)}\n`);
   };
+  for (const change of [
+    { publisher_commit: "b".repeat(40) }, { producer_commit: "b".repeat(40) },
+    { classification: "equivalent_bytes" }, { receipt_sha256: undefined }
+  ]) {
+    await writeVerification(({ candidate }) => Object.assign(candidate.producer_receipt_status, change));
+    await assert.rejects(() => buildManifestV2(options), /exact fresh producer receipt/);
+  }
   await writeVerification((receipt) => { receipt.candidate.dirty = true; });
   await assert.rejects(() => buildManifestV2(options), /clean source commit/);
   await writeFile(fixture.verificationReceiptPath, `${JSON.stringify(fixture.verificationReceipt)}\n`);
@@ -291,9 +312,13 @@ test("a seal refuses any verification receipt short of the complete gate against
     ["focused run", (receipt) => { receipt.scope = "focused"; }, /focused run, not the complete gate/],
     ["single phase", (receipt) => { receipt.phases = receipt.phases.filter(({ id }) => id === "documentation"); }, /did not run the descriptor phase/],
     ["missing browser", (receipt) => { receipt.phases = receipt.phases.filter(({ id }) => id !== "browser"); }, /did not run the browser phase/],
+    ["duplicate atlas", (receipt) => { receipt.phases.push({ ...receipt.phases.find(({ id }) => id === "atlas") }); }, /duplicate phase/],
+    ["extra failed phase", (receipt) => { receipt.phases.push({ id: "extra", exit_code: 1, timed_out: false }); }, /failed extra phase/],
+    ["missing atlas", (receipt) => { receipt.phases = receipt.phases.filter(({ id }) => id !== "atlas"); }, /did not run the atlas phase/],
     ["no phase list", (receipt) => { delete receipt.phases; }, /did not run/],
     ["failed phase", (receipt) => { receipt.phases[3].exit_code = 1; }, /failed unit-coverage phase/],
     ["timed-out phase", (receipt) => { receipt.phases[5].timed_out = true; }, /failed browser phase/],
+    ["interrupted phase", (receipt) => { receipt.phases[5].signal = "SIGTERM"; }, /failed browser phase/],
     ["missing claim", (receipt) => { receipt.claims = receipt.claims.filter((claim) => claim !== "producer_derivation"); }, /does not claim producer_derivation/],
     ["no claims", (receipt) => { delete receipt.claims; }, /does not claim/],
     ["producer re-run after verify", (receipt) => { receipt.candidate.producer_commits = ["b".repeat(40)]; }, /not produced against producer commit/],
@@ -331,7 +356,10 @@ test("a seal refuses a producer statement that hashes a published file different
   const mirrored = fileRecord("data/creedspace-bounder-manipulator-profile-v1.example.json", "{\"mirror\":true}\n");
   const exported = structuredClone(fixture.producerReceipt);
   exported.producer_statement.outputs.push(mirrored);
-  await writeFile(fixture.producerReceiptPath, `${JSON.stringify(exported)}\n`);
+  const source = `${JSON.stringify(exported)}\n`;
+  await writeFile(fixture.producerReceiptPath, source);
+  fixture.verificationReceipt.candidate.producer_receipt_status.receipt_sha256 = sha256(source);
+  await writeFile(fixture.verificationReceiptPath, JSON.stringify(fixture.verificationReceipt));
   const manifest = await buildManifestV2(options);
   assert.equal(manifest.observations.some(({ path }) => path === mirrored.path), false);
 });

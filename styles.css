@@ -2298,7 +2298,6 @@ a[target="_blank"] > span[aria-hidden="true"] {
   .continuity[data-state] .continuity-state::before,
   .continuity-recorded-caption::before,
   .fleet-source::before,
-  .continuity-rail i,
   .policy-roundtrip-steps i {
     forced-color-adjust: none;
     background: CanvasText;

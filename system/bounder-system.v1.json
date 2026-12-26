@@ -248,6 +248,7 @@
         "runtime/policy/primitives.js",
         "runtime/policy/request.js",
         "runtime/policy/roundtrip.js",
+        "runtime/json/decimal.js",
         "runtime/json/policy-json.js",
         "runtime/crypto/encoding.js",
         "runtime/transport/bounded-json.js",
@@ -339,6 +340,11 @@
         "simulator-fallback.js",
         "simulator-world.js",
         "staging-feed.js",
+        "ui/selection.js",
+        "ui/resilience-view.js",
+        "simulator/nb3-atlas-loader.js",
+        "scripts/nb3_town_atlas.py",
+        "scripts/requirements-atlas.txt",
         "simulator/controller.js",
         "simulator/scene.js",
         "ui/fleet-view.js",
@@ -354,7 +360,9 @@
         "tests/staging-feed.test.js",
         "tests/browser/site.spec.js",
         "tests/browser/workspace.spec.js",
-        "tests/ui-presentation.test.js",
+        "tests/browser/evidence-selection.spec.js",
+        "scripts/test_nb3_town_atlas.py",
+        "tests/ui-presentation.test.js", "tests/resilience-view.test.js",
         "tests/embedded-simulator-height.test.js",
         "tests/simulator-presentation.test.js"
       ],
@@ -491,9 +499,11 @@
         "scripts/build-site.mjs",
         "scripts/serve-site.mjs",
         "playwright.config.js",
+        "scripts/check-publication.mjs",
         "scripts/check-live.mjs"
       ],
       "test_paths": [
+        "tests/check-publication.test.js",
         "tests/publication.test.js",
         "tests/serve-site.test.js",
         "tests/playwright-config.test.js",
@@ -754,7 +764,7 @@
     },
     {
       "id": "producer_derivation_receipt",
-      "contract": "internal:bounder-producer-derivation-verification/v1",
+      "contract": "internal:bounder-producer-derivation-verification/v2",
       "producer_component": "agent_control_plane",
       "generator": "npm run verify:producer",
       "input_inventory": [
@@ -792,7 +802,7 @@
     },
     {
       "id": "verification_receipt",
-      "contract": "internal:bounder-verification/v1",
+      "contract": "internal:bounder-verification/v2",
       "producer_component": "agent_control_plane",
       "generator": "npm run verify",
       "input_inventory": [],
@@ -931,6 +941,14 @@
       ],
       "mutates": "none",
       "timeout_seconds": 120
+    },
+    {
+      "id": "atlas",
+      "argv": ["npm", "run", "test:atlas"],
+      "purpose": "Exercise town atlas generation and mapping offline with synthetic inputs.",
+      "proof_classes": ["source_behavior"],
+      "mutates": "none",
+      "timeout_seconds": 180
     },
     {
       "id": "unit_coverage",
@@ -1213,7 +1231,7 @@
         "scripts/docs-check.mjs",
         "scripts/verify.mjs",
         "tests/system-model.test.js",
-        "tests/agent-commands.test.js",
+        "tests/agent-commands.test.js", "tests/checkout.integration.js", "tests/inspection-assertions.js",
         "package.json",
         "scripts/generate-system-views.mjs",
         "scripts/verify-changed.mjs",
@@ -1253,6 +1271,8 @@
       ],
       "release_sensitive": false,
       "documentation_refresh": [
+        "_wiki/systems/site-architecture.md",
+        "_wiki/seams/evidence-provenance.md",
         "_wiki/flows/agent-operating-loop.md", "_wiki/log.md",
         "_wiki/systems/runtime-observability.md",
         "_wiki/systems/system-architecture.md"
@@ -1290,6 +1310,8 @@
       ],
       "release_sensitive": false,
       "documentation_refresh": [
+        "_wiki/systems/site-architecture.md",
+        "_wiki/log.md",
         "_wiki/systems/runtime-observability.md",
         "_wiki/systems/system-architecture.md"
       ],
@@ -1433,6 +1455,30 @@
       "reason": "Policy and evidence changes can cross producer, publisher, and browser proof boundaries."
     },
     {
+      "id": "town_atlas",
+      "paths": [
+        "DESIGN.md",
+        "scripts/nb3_town_atlas.py",
+        "scripts/test_nb3_town_atlas.py",
+        "scripts/requirements-atlas.txt",
+        "simulator-world.js",
+        "simulator/nb3-atlas-loader.js",
+        "assets/nb3-town-atlas.*",
+        "tests/simulator-world.test.js"
+      ],
+      "components": ["simulator"],
+      "commands": ["atlas", "unit_coverage", "browser", "design_lint"],
+      "proof_classes": ["source_behavior", "browser_behavior"],
+      "authority_boundaries": ["Presentation"],
+      "release_sensitive": true,
+      "documentation_refresh": [
+        "_wiki/log.md",
+        "_wiki/systems/site-architecture.md",
+        "_wiki/systems/system-architecture.md"
+      ],
+      "reason": "The generator and browser must agree on complete town coverage before replacing procedural textures."
+    },
+    {
       "id": "simulator_presentation",
       "paths": [
         "simulator.js",
@@ -1448,8 +1494,8 @@
         "ui/workbench.js",
         "simulator-bootstrap.js",
         "ui/**",
-        "tests/ui-presentation.test.js",
-        "tests/simulator-presentation.test.js", "scripts/nb3_town_atlas.py", "scripts/test_nb3_town_atlas.py"
+        "tests/ui-presentation.test.js", "tests/resilience-view.test.js",
+        "tests/simulator-presentation.test.js"
       ],
       "components": [
         "simulator"
@@ -1468,6 +1514,7 @@
       ],
       "release_sensitive": true,
       "documentation_refresh": [
+        "_wiki/log.md",
         "_wiki/systems/site-architecture.md",
         "_wiki/systems/system-architecture.md"
       ],
@@ -1477,7 +1524,7 @@
       "id": "publication",
       "paths": [
         "scripts/build-site.mjs",
-        "tests/publication.test.js",
+        "tests/publication.test.js", "tests/check-publication.test.js", "scripts/check-publication.mjs",
         ".github/workflows/deploy-pages.yml",
         "playwright.config.js",
         "tests/playwright-config.test.js",
@@ -1605,6 +1652,7 @@
       ],
       "release_sensitive": true,
       "documentation_refresh": [
+        "_wiki/log.md",
         "_wiki/domain/physical-interlock.md",
         "_wiki/flows/agent-operating-loop.md",
         "_wiki/seams/evidence-provenance.md",

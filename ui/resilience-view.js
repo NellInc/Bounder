@@ -1,19 +1,28 @@
 import { resolveAffectedGuardianIDs } from "../runtime/resilience/contracts.js";
 
-export const CONTINUITY_FRAMES = Object.freeze({
-  "coherent-snapshot-rollback": Object.freeze([
-    Object.freeze({ status: "Floors agree", local: "Current durable receipt floor", fleet: "Matching signed receipt floor", lease: "05:00 signed", authority: "ACTIVE", held: false }),
-    Object.freeze({ status: "Rollback exposed", local: "Coherent older snapshot", fleet: "Newer signed receipt floor", lease: "Revoked", authority: "FROZEN", held: true }),
-    Object.freeze({ status: "Durable hold", local: "Rollback marker persisted", fleet: "Recorded signed proof", lease: "None", authority: "HOLD", held: true }),
-    Object.freeze({ status: "Reconciliation required", local: "Awaiting floor adoption", fleet: "Hold receipt recorded", lease: "New policy required", authority: "HOLD", held: true })
-  ]),
-  "continuity-lease-expiry": Object.freeze([
-    Object.freeze({ status: "Lease current", local: "Durable floors coherent", fleet: "Matching signed floors", lease: "05:00 signed", authority: "ACTIVE", held: false }),
-    Object.freeze({ status: "Lease elapsed", local: "Durable floors coherent", fleet: "Last signed floor retained", lease: "00:00 expired", authority: "FROZEN", held: true }),
-    Object.freeze({ status: "Offline authority ended", local: "Expiry hold persisted", fleet: "Reconnection pending", lease: "Expired", authority: "HOLD", held: true }),
-    Object.freeze({ status: "Fresh checkpoint required", local: "No authority restored", fleet: "Hold receipt recorded", lease: "Renewal required", authority: "HOLD", held: true })
-  ])
-});
+export const laboratorySubject = (id) => `${id} · Fleet laboratory`;
+
+export const fleetTourProof = (evidence, source) => {
+  const classes = Object.values(evidence.summary.platform_counts ?? {}).filter((count) => count > 0).length;
+  const platforms = classes ? ` across ${classes} platform classes` : "";
+  return `${source} · ${evidence.summary.devices} Guardians${platforms}. Open a row to inspect its recorded decision.`;
+};
+
+// A timeline event supplies no adapter telemetry or policy hash. The scenario's
+// expected response belongs in the fault description, separate from this record.
+export const renderReplayReceipt = (fields, scenario, laboratory, event) => {
+  fields.engine.textContent = "Creed Space Fleet + Bounder Guardian";
+  fields.signature.textContent = "Event signature unavailable";
+  fields.policy.textContent = laboratory.policy_profile;
+  fields.issuer.textContent = "Not recorded in timeline";
+  fields.subject.textContent = laboratorySubject(event?.device_id ?? scenario.affected_device);
+  fields.sequence.textContent = event ? String(event.policy_sequence) : "Awaiting replay";
+  fields.evidence.textContent = scenario.proof;
+  fields.evaluated.textContent = event ? `Replay offset +${(event.at_ms / 1000).toFixed(2)} seconds` : "Ready to replay";
+  fields.hash.textContent = "Not recorded in timeline";
+  fields.reason.textContent = event?.message ?? "Awaiting replay";
+  fields.adapter.textContent = "Not recorded in timeline";
+};
 
 // Recorded codes break only after an underscore, so a narrow timeline never splits a word.
 // The element's text stays exactly the recorded code.
@@ -49,23 +58,22 @@ export const renderResilienceTimeline = (container, scenario, cursor) => {
 };
 
 export const renderContinuityProof = (container, fields, scenario, cursor) => {
-  const frames = scenario && CONTINUITY_FRAMES[scenario.id];
-  container.hidden = !frames;
-  if (!frames) return;
-  const frame = frames[Math.max(0, Math.min(cursor, frames.length - 1))];
-  container.classList.toggle("is-held", frame.held);
-  container.dataset.checkpointState = frame.held ? "held" : "verified";
-  fields["checkpoint-status"].textContent = frame.status;
-  fields["local-floor"].textContent = frame.local;
-  fields["fleet-floor"].textContent = frame.fleet;
-  fields.lease.textContent = frame.lease;
-  fields.authority.textContent = frame.authority;
+  container.hidden = !["coherent-snapshot-rollback", "continuity-lease-expiry"].includes(scenario?.id);
+  const event = container.hidden ? undefined : scenario.events[cursor];
+  container.classList.toggle("is-held", event?.status === "held");
+  container.dataset.checkpointState = event?.status ?? "ready";
+  fields["checkpoint-status"].textContent = event?.status ?? "Ready";
+  fields["checkpoint-code"].textContent = event?.code ?? "None";
+  fields["checkpoint-message"].textContent = event?.message ?? "Awaiting replay";
 };
 
-export const markAffectedGuardians = (fleetNodes, device, aliases) => {
+// Matching device strings (or a group such as "all guardians") mean something
+// only within the exercise that produced the fault.
+export const markAffectedGuardians = (fleetNodes, device, displayed, laboratory) => {
   const nodes = [...fleetNodes.querySelectorAll(".fleet-node")];
   const guardianIDs = nodes.map((node) => node.dataset.deviceId);
-  const affected = device ? new Set(resolveAffectedGuardianIDs(device, guardianIDs, aliases)) : new Set();
+  const affected = new Set(device && laboratory && displayed === laboratory
+    ? resolveAffectedGuardianIDs(device, guardianIDs) : []);
   for (const node of nodes) {
     const isAffected = affected.has(node.dataset.deviceId);
     node.classList.toggle("is-affected", isAffected);
