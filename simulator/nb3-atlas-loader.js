@@ -68,7 +68,11 @@ const isValidUvEntry = (entry) => {
   if (!Array.isArray(repeat) || repeat.length !== 2 || !repeat.every((n) => Number.isFinite(n) && n > 0 && n <= 1)) {
     return false;
   }
-  return true;
+  // The generator rounds each coordinate independently to eight decimal places.
+  const transform = [...offset, ...repeat];
+  return [u0, v0, u1 - u0, v1 - v0].every(
+    (value, i) => Math.abs(value - transform[i]) < 2e-8
+  );
 };
 
 export const validateNb3Manifest = (manifest) => {
@@ -96,6 +100,15 @@ export const validateNb3Manifest = (manifest) => {
     throw new Error("NB3 atlas manifest missing buildings map");
   }
   for (const [name, building] of Object.entries(manifest.buildings)) {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    if (!slug || building?.name !== name || building.slug !== slug) {
+      throw new Error(`NB3 atlas building identity mismatch for ${name}`);
+    }
+    for (const [part, region] of [["facade", building.facade], ["roof", building.roofRegion]]) {
+      if (region?.subject !== name || region.part !== part || region.regionId !== `building:${slug}:${part}`) {
+        throw new Error(`NB3 atlas building ${name} has mismatched ${part}`);
+      }
+    }
     if (!isValidUvEntry(building?.facade) || !isValidUvEntry(building?.roofRegion)) {
       throw new Error(`NB3 atlas building ${name} has invalid UV region bounds`);
     }
@@ -163,12 +176,14 @@ const lightPaintedWindows = (material, glow) => {
 
 const createRegionMaterialClone = ({
   THREE,
+  resources,
   sourceMaterial,
   atlasTexture,
   regionEntry,
   tintHex = "#ffffff"
 }) => {
   const regionTexture = atlasTexture.clone();
+  resources.push(regionTexture);
   const { offset, repeat } = regionEntry.uv;
   regionTexture.wrapS = THREE.ClampToEdgeWrapping;
   regionTexture.wrapT = THREE.ClampToEdgeWrapping;
@@ -178,6 +193,7 @@ const createRegionMaterialClone = ({
   regionTexture.needsUpdate = true;
 
   const cloned = sourceMaterial.clone();
+  resources.push(cloned);
   cloned.color.set(tintHex);
   cloned.map = regionTexture;
   cloned.userData = {
@@ -186,7 +202,7 @@ const createRegionMaterialClone = ({
     nb3UvRect: { ...regionEntry.uv }
   };
   cloned.needsUpdate = true;
-  return { material: cloned, texture: regionTexture };
+  return cloned;
 };
 
 const classifyBuildingPart = (mesh, footprint) => {
@@ -226,114 +242,87 @@ export const applyNb3AtlasToScene = ({
   manifest,
   atlasTexture
 }) => {
-  validateNb3Manifest(manifest);
-  atlasTexture.colorSpace = THREE.SRGBColorSpace;
-  atlasTexture.flipY = manifest.flipY !== false;
-  atlasTexture.wrapS = THREE.ClampToEdgeWrapping;
-  atlasTexture.wrapT = THREE.ClampToEdgeWrapping;
-  atlasTexture.anisotropy = 8;
-
-  const buildingGroups = Array.isArray(townBuildings) && townBuildings.length > 0
-    ? townBuildings
-    : (scene?.children ?? []).filter((child) => child?.userData?.footprint && child?.userData?.name);
-
-  const createdMaterials = [];
-  const createdTextures = [atlasTexture];
-  const mutatedMeshes = [];
+  const resources = [atlasTexture];
+  const originals = new Map();
+  const generatedUvs = [];
   const hiddenMeshes = [];
-  let appliedBuildings = 0;
+  const restore = () => {
+    for (const [mesh, material] of originals) mesh.material = material;
+    originals.clear();
+    for (const geometry of generatedUvs.splice(0)) geometry.deleteAttribute("uv");
+    for (const mesh of hiddenMeshes.splice(0)) mesh.visible = true;
+    while (resources.length) resources.pop().dispose?.();
+  };
 
-  // Hide procedural 3D window boxes so NB3 painted architectural facades never double-window.
-  scene?.traverse?.((obj) => {
-    if (obj?.userData?.nb3HideWhenAtlas && obj.visible !== false) {
-      obj.visible = false;
-      hiddenMeshes.push(obj);
-    }
-  });
-
-  for (const group of buildingGroups) {
-    const buildingName = group?.userData?.name;
-    const footprint = group?.userData?.footprint;
-    const record = buildingName ? manifest.buildings[buildingName] : null;
-    if (!record) continue;
-
-    let matchedBuilding = false;
-    for (const child of group.children ?? []) {
-      if (!child?.isMesh || !child.material?.isMeshStandardMaterial) continue;
-      const part = classifyBuildingPart(child, footprint);
-      if (!part) continue;
-
-      if (part === "roof") {
-        ensurePlanarRoofUvs(THREE, child.geometry);
+  try {
+    validateNb3Manifest(manifest);
+    // Window batches span the entire town, even when a caller supplies a subset.
+    const groups = new Set([
+      ...(Array.isArray(townBuildings) ? townBuildings : []),
+      ...(scene?.children ?? []).filter((child) => child?.userData?.footprint)
+    ]);
+    if (!groups.size) throw new Error("NB3 atlas missing scene buildings");
+    const names = new Set();
+    const targets = [];
+    for (const group of groups) {
+      const { name, footprint } = group?.userData ?? {};
+      if (!name || names.has(name) || (footprint?.name && footprint.name !== name)
+        || !Object.hasOwn(manifest.buildings, name)) {
+        throw new Error(`NB3 atlas missing or ambiguous building ${name}`);
       }
-      const regionEntry = part === "facade" ? record.facade : record.roofRegion;
-      const fallbackMaterial = child.userData.nb3FallbackMaterial ?? child.material;
-      const { material, texture } = createRegionMaterialClone({
-        THREE,
-        sourceMaterial: fallbackMaterial,
-        atlasTexture,
-        regionEntry,
-        tintHex: "#ffffff"
+      names.add(name);
+      const record = manifest.buildings[name];
+      const parts = new Set();
+      for (const mesh of group.children ?? []) {
+        if (!mesh?.isMesh || !mesh.material?.isMeshStandardMaterial) continue;
+        const part = classifyBuildingPart(mesh, footprint);
+        if (!part) continue;
+        parts.add(part);
+        targets.push({ mesh, part, regionEntry: part === "facade" ? record.facade : record.roofRegion });
+      }
+      if (parts.size !== 2) throw new Error(`NB3 atlas incomplete scene geometry for ${name}`);
+    }
+
+    const addDrone = (root, bodyTint) => {
+      root?.traverse?.((mesh) => {
+        if (!mesh?.isMesh || !mesh.material?.isMeshStandardMaterial) return;
+        const part = classifyDronePart(mesh);
+        if (!part) return;
+        const body = part === "drone_body";
+        targets.push({ mesh, part, regionEntry: body ? manifest.drone.body : manifest.drone.deck,
+          tintHex: body ? bodyTint : "#ffffff" });
+      });
+    };
+    if (manifest.drone) {
+      addDrone(drone, "#ffffff");
+      if (Array.isArray(fleetDrones)) fleetDrones.forEach((root) => addDrone(root, "#d7dfd9"));
+    }
+
+    atlasTexture.colorSpace = THREE.SRGBColorSpace;
+    atlasTexture.flipY = manifest.flipY !== false;
+    atlasTexture.wrapS = THREE.ClampToEdgeWrapping;
+    atlasTexture.wrapT = THREE.ClampToEdgeWrapping;
+    atlasTexture.anisotropy = 8;
+    for (const { mesh, part, regionEntry, tintHex } of targets) {
+      if (part === "roof" && ensurePlanarRoofUvs(THREE, mesh.geometry)) generatedUvs.push(mesh.geometry);
+      const material = createRegionMaterialClone({
+        THREE, resources, sourceMaterial: mesh.material, atlasTexture, regionEntry, tintHex
       });
       if (part === "facade" && paintedWindowGlow) lightPaintedWindows(material, paintedWindowGlow);
-      child.userData.nb3FallbackMaterial = fallbackMaterial;
-      child.material = material;
-      createdMaterials.push(material);
-      createdTextures.push(texture);
-      mutatedMeshes.push(child);
-      matchedBuilding = true;
+      if (!originals.has(mesh)) originals.set(mesh, mesh.material);
+      mesh.material = material;
     }
-    if (matchedBuilding) appliedBuildings += 1;
-  }
-
-  if (manifest.drone) {
-    const droneTargets = [
-      ...(drone ? [{ root: drone, bodyTint: "#ffffff" }] : []),
-      ...(Array.isArray(fleetDrones)
-        ? fleetDrones.map((companion) => ({ root: companion, bodyTint: "#d7dfd9" }))
-        : [])
-    ];
-    for (const { root, bodyTint } of droneTargets) {
-      root.traverse?.((partMesh) => {
-        if (!partMesh?.isMesh || !partMesh.material?.isMeshStandardMaterial) return;
-        const dronePart = classifyDronePart(partMesh);
-        if (!dronePart) return;
-        const regionEntry = dronePart === "drone_body" ? manifest.drone.body : manifest.drone.deck;
-        const fallbackMaterial = partMesh.userData.nb3FallbackMaterial ?? partMesh.material;
-        const { material, texture } = createRegionMaterialClone({
-          THREE,
-          sourceMaterial: fallbackMaterial,
-          atlasTexture,
-          regionEntry,
-          tintHex: dronePart === "drone_body" ? bodyTint : "#ffffff"
-        });
-        partMesh.userData.nb3FallbackMaterial = fallbackMaterial;
-        partMesh.material = material;
-        createdMaterials.push(material);
-        createdTextures.push(texture);
-        mutatedMeshes.push(partMesh);
-      });
-    }
-  }
-
-  const restore = () => {
-    for (const mesh of mutatedMeshes) {
-      if (mesh.userData?.nb3FallbackMaterial) {
-        mesh.material = mesh.userData.nb3FallbackMaterial;
+    scene?.traverse?.((mesh) => {
+      if (mesh?.userData?.nb3HideWhenAtlas && mesh.visible !== false) {
+        hiddenMeshes.push(mesh);
+        mesh.visible = false;
       }
-    }
-    for (const mesh of hiddenMeshes) {
-      mesh.visible = true;
-    }
-    for (const material of createdMaterials) material.dispose?.();
-    for (const texture of createdTextures) texture.dispose?.();
-  };
-
-  return {
-    appliedBuildings,
-    appliedMeshes: mutatedMeshes.length,
-    restore
-  };
+    });
+    return { appliedBuildings: groups.size, appliedMeshes: originals.size, restore };
+  } catch (error) {
+    restore();
+    throw error;
+  }
 };
 
 const loadTextureSameOrigin = (THREE, url, customLoader = null) => new Promise((resolve, reject) => {
@@ -386,6 +375,7 @@ export const loadNb3TownAtlas = async ({
     ? globalThis.setTimeout?.(() => controller.abort(), timeoutMs)
     : null;
 
+  let applied;
   try {
     const response = await fetchImpl(manifestUrl, {
       credentials: "same-origin",
@@ -410,7 +400,7 @@ export const loadNb3TownAtlas = async ({
 
     const THREE = suppliedTHREE ?? await import("three");
     const atlasTexture = await loadTextureSameOrigin(THREE, resolvedAtlasUrl, textureLoader);
-    const applied = applyNb3AtlasToScene({
+    applied = applyNb3AtlasToScene({
       THREE,
       scene,
       townBuildings,
@@ -433,6 +423,7 @@ export const loadNb3TownAtlas = async ({
     onApplied?.(summary);
     return summary;
   } catch {
+    applied?.restore();
     // Graceful fallback: keep existing solid-hex and procedural maquette materials untouched.
     return {
       loaded: false,

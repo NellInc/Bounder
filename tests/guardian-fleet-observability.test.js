@@ -338,6 +338,37 @@ test("quarantining aggregation sets aside bad heartbeats per Guardian and fails 
   assert.throws(() => aggregateFleetObservations({ fleetId: "relief-fleet", expectedGuardians: [], heartbeats: [], receivedAtMs: new Map(), nowMs: TEST_NOW_MS }), /inventory is invalid/);
 });
 
+test("quarantine accepts bounded surplus reports while strict aggregation keeps its inventory cap", () => {
+  const input = { fleetId: "relief-fleet", ...makeFleet(1), nowMs: TEST_NOW_MS, budgets: { fleet_max_guardians: 1 } };
+  const [first] = input.heartbeats;
+  const foreign = makeHeartbeat({ guardianId: "foreign" });
+  const duplicate = { ...input, heartbeats: [first, first] };
+  assert.throws(() => aggregateFleetSnapshot(duplicate), /collection is invalid/);
+  const { snapshot, rejected } = aggregateFleetObservations(duplicate);
+  assert.deepEqual(rejected.map(({ index }) => index), [0, 1]);
+  assert.equal(snapshot.reason_counts.missing_heartbeat, 1);
+  assert.equal(snapshot.observed_guardians, 0);
+  assert.equal(snapshot.healthy, false);
+
+  const surplus = aggregateFleetObservations({ ...input, heartbeats: [first, foreign] });
+  assert.deepEqual(surplus.snapshot, aggregateFleetSnapshot(input));
+  assert.deepEqual(surplus.rejected.map(({ index }) => index), [1]);
+  assert.match(surplus.rejected[0].reason, /unknown Guardian/);
+  for (const heartbeats of [null, {}, [first, first, foreign]]) {
+    assert.throws(() => aggregateFleetObservations({ ...input, heartbeats }), /collection is invalid/);
+  }
+
+  const fleet = makeFleet(2);
+  const mixed = aggregateFleetObservations({
+    ...input, ...fleet, budgets: { fleet_max_guardians: 3 },
+    heartbeats: [first, foreign, fleet.heartbeats[1], null, first, first]
+  });
+  assert.deepEqual(mixed.rejected.map(({ index }) => index), [0, 1, 3, 4, 5]);
+  assert.equal(mixed.snapshot.observed_guardians, 1);
+  assert.equal(mixed.snapshot.states.healthy, 1);
+  assert.doesNotMatch(JSON.stringify(mixed.snapshot), /foreign|bounder-00/);
+});
+
 test("Fleet events are deterministic, transition-only, private, and content-addressed", async () => {
   const first = makeHeartbeat();
   const connected = await deriveFleetEvents({ currentHeartbeat: first, observedAtMs: TEST_NOW_MS, receivedAtMs: TEST_NOW_MS, cryptoImpl: webcrypto });
@@ -397,6 +428,35 @@ test("adaptive scheduling is bounded, immediate on transition, and faster for at
   const longest = planHeartbeatDelay({ state: "healthy", consecutiveHealthy: 10, jitterUnit: 1 });
   // The next report is lost; the one after it lands at 2 × the longest delay.
   assert.equal(classifyGuardianHeartbeat(lastReceived, { nowMs: TEST_NOW_MS + 2 * longest , receivedAtMs: TEST_NOW_MS }).state, "healthy");
+});
+
+test("the actual heartbeat lifetime bounds two jittered delays plus delivery without extending expiry", () => {
+  const stable = { state: "healthy", consecutiveHealthy: 10, jitterUnit: 1 };
+  for (const [lifetime, expected] of [[60_000, 29_499], [90_000, 44_000]]) {
+    const heartbeat = makeHeartbeat();
+    heartbeat.expires_at = new Date(TEST_NOW_MS + lifetime).toISOString();
+    const original = clone(heartbeat);
+    const delay = planHeartbeatDelay({ ...stable, heartbeat });
+    assert.equal(delay, expected);
+    assert.ok(planHeartbeatDelay({ ...stable, heartbeat, jitterUnit: -1 }) < delay);
+    const arrival = 2 * delay + 1_000;
+    assert.ok(arrival < lifetime);
+    const stateAt = (elapsed) => classifyGuardianHeartbeat(heartbeat, {
+      nowMs: TEST_NOW_MS + elapsed, receivedAtMs: TEST_NOW_MS
+    }).state;
+    assert.equal(stateAt(arrival), "healthy");
+    assert.equal(stateAt(lifetime), "unreachable");
+    assert.deepEqual(heartbeat, original);
+  }
+  const heartbeat = makeHeartbeat();
+  const plan = (options) => planHeartbeatDelay({ ...stable, heartbeat, ...options });
+  assert.equal(plan({ deliveryMarginMs: 3_000 }), 28_499);
+  assert.equal(plan({ stateChanged: true }), 0);
+  assert.equal(plan({ deliveryMarginMs: 59_997 }), 1);
+  assert.throws(() => plan({ deliveryMarginMs: 59_998 }), /one lost report/);
+  assert.throws(() => plan({ deliveryMarginMs: -1 }), /delivery margin/);
+  assert.throws(() => plan({ heartbeat: null }), /generated_at/);
+  assert.throws(() => plan({ heartbeat: { ...heartbeat, expires_at: heartbeat.generated_at } }), /lifetime/);
 });
 
 test("signed telemetry verifies exact bytes, key identity, payload kind, event id, and strict JSON", async () => {

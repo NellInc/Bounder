@@ -295,26 +295,49 @@ test("an absent, unreadable, and drifted producer receipt are three distinguisha
   assert.equal(unreadable.present, false);
   assert.match(unreadable.reason, /could not be read/);
 
+  const { createHash } = await import("node:crypto");
+  const { SHARED_CONTRACTS, PUBLISHED_OUTPUTS, PRODUCER_REPOSITORY } = await import("../scripts/verify-producer-derivation.mjs");
+  const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
   const evidence = "{\"generated\":true}\n";
-  await writeFile(join(root, "data", "evidence.json"), evidence);
+  const digest = hash(evidence);
+  await mkdir(join(root, "schemas"));
+  const contracts = SHARED_CONTRACTS.map((name) => `schemas/${name}`).sort();
+  const outputs = [...PUBLISHED_OUTPUTS, "data/evidence.json"].sort();
+  for (const path of [...outputs, ...contracts]) await writeFile(join(root, path), evidence);
+  const record = (path) => ({ path, bytes: Buffer.byteLength(evidence), sha256: digest });
+  const producer = { repository: PRODUCER_REPOSITORY, commit: "c".repeat(40) };
+  const publisher = { repository: "https://github.com/NellInc/Bounder", commit: "a".repeat(40) };
   const receipt = (sha256) => ({
-    version: "bounder-producer-derivation-verification/v1",
-    success: true,
+    version: "bounder-producer-derivation-verification/v2",
+    success: true, producer, publisher,
     producer_statement: {
       version: "bounder-evidence-provenance/v1",
-      producer_source: { commit: "c".repeat(40) },
-      contracts: [],
-      outputs: [{ path: "data/evidence.json", bytes: Buffer.byteLength(evidence), sha256 }]
+      producer_source: { ...producer, clean: true },
+      inputs: [record("generator.py")],
+      contracts: contracts.map(record),
+      outputs: outputs.map((path) => path === "data/evidence.json" ? { ...record(path), sha256 } : record(path))
     }
   });
-  const { createHash } = await import("node:crypto");
-  const digest = createHash("sha256").update(evidence).digest("hex");
-  await writeFile(latest, `${JSON.stringify(receipt(digest))}\n`);
-  assert.deepEqual(await readProducerReceiptStatus(root), {
-    present: true,
-    producer_commits: ["c".repeat(40)],
-    reason: null
+  const source = `${JSON.stringify(receipt(digest))}\n`;
+  await writeFile(latest, source);
+  assert.deepEqual(await readProducerReceiptStatus(root, publisher.commit), {
+    present: true, producer_commits: [producer.commit], classification: "fresh_derivation",
+    publisher_commit: publisher.commit, producer_commit: producer.commit, receipt_sha256: hash(source), reason: null
   });
+  const reused = await readProducerReceiptStatus(root, "b".repeat(40));
+  assert.equal(reused.classification, "equivalent_bytes");
+  assert.equal(reused.publisher_commit, publisher.commit);
+  assert.deepEqual(reused.producer_commits, []);
+  await writeFile(latest, JSON.stringify({ ...receipt(digest), version: "bounder-producer-derivation-verification/v1" }));
+  const legacy = await readProducerReceiptStatus(root, publisher.commit);
+  assert.equal(legacy.classification, "equivalent_bytes");
+  assert.deepEqual(legacy.producer_commits, []);
+  await writeFile(latest, JSON.stringify({ ...receipt(digest), producer: { ...producer, commit: "b".repeat(40) } }));
+  assert.match((await readProducerReceiptStatus(root, publisher.commit)).reason, /identity mismatch/);
+  const incomplete = receipt(digest);
+  incomplete.producer_statement.contracts.pop();
+  await writeFile(latest, JSON.stringify(incomplete));
+  assert.match((await readProducerReceiptStatus(root, publisher.commit)).reason, /required published records/);
 
   // Detected drift must not read as "no producer run has happened".
   await writeFile(latest, `${JSON.stringify(receipt("0".repeat(64)))}\n`);

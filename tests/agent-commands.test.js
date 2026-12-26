@@ -18,7 +18,9 @@ import {
   runInspectCli,
   schemaInventory
 } from "../scripts/system-inspect.mjs";
-import { repositoryRoot } from "../scripts/lib/system-model.mjs";
+import { assertInspectionIsolation } from "./inspection-assertions.js";
+import { ciImpactPath, taskRoutesPath } from "../scripts/generate-system-views.mjs";
+import { descriptorPath, descriptorSchemaPath, loadSystemModel, repositoryRoot } from "../scripts/lib/system-model.mjs";
 import { runSystemCheck } from "../scripts/validate-system.mjs";
 import {
   FAILURE_EXCERPT_LIMIT,
@@ -250,6 +252,7 @@ test("verification receipts are atomic, hash logs, stop after failure, and label
   assert.deepEqual(reported, ["verify:one failed; last 1 stdout line(s):\nout\nverify:one last 1 stderr line(s):\nerr"], "a failed phase surfaces its stdout and stderr tails on the console");
   assert.deepEqual(result.receipt.phases.map(({ id }) => id), ["one"]);
   assert.equal(result.receipt.unverified[0].phase, "two");
+  assert.ok(result.receipt.unverified.some(({ proof_class }) => proof_class === "checkout_integration"));
   assert.ok(result.receipt.unverified.some(({ proof_class }) => proof_class === "physical_safety"));
   const saved = JSON.parse(await readFile(result.receiptPath, "utf8"));
   assert.equal(saved.phases[0].log_sha256.length, 64);
@@ -296,76 +299,81 @@ test("focused verify CLI and direct script entry points execute without external
   );
 });
 
-test("inspection reads verification receipts and manifests from the checkout it is given, not from ambient artifacts", async (t) => {
-  // CI runs from a fresh clone with no artifacts/ directory, so every branch that depends on
-  // a local receipt or manifest must be reachable from a fixture rather than from this
-  // machine's history.
-  const base = await mkdtemp(join(tmpdir(), "bounder-inspect-"));
-  t.after(() => rm(base, { recursive: true, force: true }));
-  const root = join(base, "clone");
-  await execFileAsync("git", ["clone", "--quiet", "--shared", "--no-checkout", repositoryRoot, root]);
-  await execFileAsync("git", ["-C", root, "checkout", "--quiet", "HEAD", "--", "."]);
-  // The inspector under test is this working tree's code, so the clone carries this working
-  // tree's descriptor too; a committed descriptor may predate an uncommitted budget rule.
-  const descriptorSource = await readFile(join(repositoryRoot, "system", "bounder-system.v1.json"));
-  await writeFile(join(root, "system", "bounder-system.v1.json"), descriptorSource);
-  // That descriptor may also name files added since HEAD; the loader requires every named path
-  // to exist, so carry those working-tree files into the clone as well.
-  for (const component of JSON.parse(descriptorSource).components) {
-    for (const path of [...component.source_paths, ...component.test_paths].filter((entry) => !entry.includes("*"))) {
-      try {
-        await readFile(join(root, path));
-      } catch {
-        await mkdir(join(root, path, ".."), { recursive: true });
-        await writeFile(join(root, path), await readFile(join(repositoryRoot, path)));
-      }
-    }
+test("inspection isolates receipts, generated views and manifests in a minimal repository", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "bounder-inspect-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await execFileAsync("/usr/bin/git", ["init", "-q", root]);
+  const model = await loadSystemModel();
+  // Only descriptor inputs and generated views need real bytes. The descriptor also
+  // validates path presence, so represent each declared path with a tiny fixture.
+  const docs = model.documentation;
+  const paths = new Set([...docs.entrypoints, docs.wiki_index, docs.wiki_log,
+    ...model.components.flatMap(({ source_paths, test_paths }) => [...source_paths, ...test_paths])]);
+  for (const pattern of paths) {
+    const file = join(root, pattern.replaceAll("**", "fixture").replaceAll("*", "fixture"));
+    await mkdir(join(file, ".."), { recursive: true });
+    await writeFile(file, file.endsWith(".json") ? "{}" : "");
   }
-
-  for (const view of ["_wiki/generated/task-routes.md", ".github/generated/impact-rules.json"]) {
-    await writeFile(join(root, view), await readFile(join(repositoryRoot, view)));
+  for (const file of [descriptorPath, descriptorSchemaPath, "package.json", "VERSION", taskRoutesPath, ciImpactPath]) {
+    await mkdir(join(root, file, ".."), { recursive: true });
+    await writeFile(join(root, file), await readFile(join(repositoryRoot, file)));
   }
+  await execFileAsync("/usr/bin/git", ["-C", root, "add", "."]);
+  await execFileAsync("/usr/bin/git", ["-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "fixture"]);
+  await assertInspectionIsolation(root);
+});
 
-  const bare = await inspectSystem({ root });
-  assert.equal(bare.health.last_aggregate_verification, null, "a clone without artifacts reports no aggregate verification");
-  assert.equal(bare.health.generated_views_current, true);
+test("quality and publication require the separate checkout integration step", async () => {
+  for (const workflow of ["site-quality", "deploy-pages"]) {
+    const source = await readFile(join(repositoryRoot, ".github", "workflows", workflow + ".yml"), "utf8");
+    const verify = source.split("\n  verify:\n")[1].split("\n  deploy:\n")[0];
+    assert.match(verify, /- name: Run checkout integration\n        env:\n          BOUNDER_CHECKOUT_INTEGRATION: "1"\n        run: node --test tests\/checkout\.integration\.js\n/);
+    assert.doesNotMatch(verify, /continue-on-error: true/);
+    assert.ok(verify.indexOf("Run checkout integration") < verify.indexOf("run: npm run verify"));
+  }
+});
 
-  // A view that exists but no longer matches the descriptor is stale, exactly as system:check
-  // reports it; presence alone is not currency.
-  const impactView = join(root, ".github", "generated", "impact-rules.json");
-  const currentView = await readFile(impactView, "utf8");
-  await writeFile(impactView, currentView.replace('"rules": [', '"rules": [ '));
-  const stale = await inspectSystem({ root });
-  assert.equal(stale.health.generated_views_current, false);
-  assert.match(renderInspectionHuman(stale), /generated views stale or missing/);
-  await writeFile(impactView, currentView);
-
-  await mkdir(join(root, "artifacts", "verification"), { recursive: true });
-  await writeFile(join(root, "artifacts", "verification", "latest.json"), JSON.stringify({
-    success: true,
-    candidate: { commit: "abc" },
-    phases: [{ id: "a", duration_ms: 40 }, { id: "b", duration_ms: "slow" }, { id: "c" }]
-  }));
-  const withReceipt = await inspectSystem({ root });
-  assert.deepEqual(withReceipt.health.last_aggregate_verification, { success: true, candidate: { commit: "abc" }, duration_ms: 40 });
-
-  await writeFile(join(root, "artifacts", "verification", "latest.json"), JSON.stringify({ success: "yes", phases: "none" }));
-  const malformed = await inspectSystem({ root });
-  assert.deepEqual(malformed.health.last_aggregate_verification, { success: false, candidate: null, duration_ms: null });
-
-  const version = (await readFile(join(root, "VERSION"), "utf8")).trim();
-  const manifestPath = join(root, "release", `bounder-reference-v${version}.manifest.json`);
-  await writeFile(manifestPath, JSON.stringify({ canonical_interlock: { commit: "legacy" }, files: "not-a-list" }));
-  const legacy = await inspectSystem({ root });
-  assert.equal(legacy.release.manifest.missing, undefined);
-  assert.deepEqual(legacy.release.manifest.pinned_paths, []);
-  assert.deepEqual(legacy.health.provenance_completeness, { complete: 1, required: 1 });
-  assert.equal(legacy.release.unpinned_public_schemas.length, legacy.schemas.count, "nothing is pinned by a manifest without a file list");
-
-  await rm(manifestPath);
-  const missing = await inspectSystem({ root });
-  assert.equal(missing.release.manifest.missing, true);
-  assert.deepEqual(missing.health.provenance_completeness, { complete: 0, required: 5 });
+test("aggregate inspection distinguishes absent, invalid and contradictory receipts", async (t) => {
+  const { inspectVerification } = await import("../scripts/system-inspect.mjs");
+  const root = await mkdtemp(join(tmpdir(), "bounder-receipt-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dir = join(root, "artifacts", "verification");
+  const path = join(dir, "latest.json");
+  await mkdir(dir, { recursive: true });
+  assert.equal(await inspectVerification(root), null);
+  await mkdir(path);
+  await assert.rejects(inspectVerification(root), /Cannot read .*latest.json/);
+  await rm(path, { recursive: true });
+  await writeFile(path, "{");
+  await assert.rejects(inspectVerification(root), /Invalid JSON .*latest.json/);
+  await writeFile(path, "null");
+  await assert.rejects(inspectVerification(root), /Expected JSON object .*latest.json/);
+  const inspect = async (receipt) => {
+    await writeFile(path, JSON.stringify(receipt));
+    return inspectVerification(root);
+  };
+  const { DEFAULT_VERIFICATION_PHASES, VERIFICATION_VERSION } = await import("../scripts/verify.mjs");
+  const current = { version: VERIFICATION_VERSION, success: true, scope: "complete",
+    phases: DEFAULT_VERIFICATION_PHASES.map(({ id }) => ({ id, exit_code: 0, timed_out: false, signal: null })) };
+  assert.equal((await inspect(current)).success, true);
+  assert.equal((await inspect({ ...current, phases: current.phases.filter(({ id }) => id !== "atlas") })).success, false);
+  assert.equal((await inspect({ ...current, phases: [...current.phases, current.phases[0]] })).success, false);
+  assert.equal((await inspect({ ...current, version: "unknown" })).success, false);
+  const phase = { id: "unit", exit_code: 0, duration_ms: 40 };
+  const receipt = { scope: "complete", success: true, phases: [phase] };
+  assert.equal((await inspect(receipt)).success, true);
+  assert.equal((await inspect({ ...receipt, scope: "focused" })).success, false);
+  for (const change of [{ exit_code: 1 }, { signal: "SIGTERM" }, { timed_out: true }]) {
+    assert.equal((await inspect({ ...receipt, phases: [{ ...phase, ...change }] })).success, false);
+  }
+  assert.deepEqual(await inspect({ success: true, phases: [null, { duration_ms: -1 }] }),
+    { success: false, candidate: null, duration_ms: 0 });
+  assert.deepEqual(await inspect({ success: "yes", phases: "none" }),
+    { success: false, candidate: null, duration_ms: null });
+  const legacy = { success: true, candidate: { commit: "abc" }, phases: [
+    { id: "a", duration_ms: 40 }, { id: "b", duration_ms: "slow" }, { id: "c" }
+  ] };
+  assert.deepEqual(await inspect(legacy), { success: true, candidate: legacy.candidate, duration_ms: 40 });
 });
 
 test("a failed phase reports a bounded log tail and tolerates a broken console", () => {
@@ -412,12 +420,12 @@ test("only a complete verification run claims proof and becomes the receipt that
   const root = await mkdtemp(join(tmpdir(), "bounder-verification-scope-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const outputRoot = join(root, "receipts");
-  const run = (phases, producerCommits = []) => runVerification({
+  const run = (phases, producerCommits = [], status) => runVerification({
     root,
     outputRoot,
     phases,
     phaseRunner: async () => ({ exit_code: 0, signal: null, timed_out: false, duration_ms: 1, stdout: "ok", stderr: "" }),
-    candidateReader: async () => ({ publisher_commit: "a".repeat(40), producer_commits: producerCommits, dirty: false }),
+    candidateReader: async () => ({ publisher_commit: "a".repeat(40), producer_commits: producerCommits, producer_receipt_status: status, dirty: false }),
     artifactPaths: [],
     logger: { log() {}, error() {} }
   });
@@ -425,7 +433,17 @@ test("only a complete verification run claims proof and becomes the receipt that
   assert.equal(isCompletePhaseSet(DEFAULT_VERIFICATION_PHASES), true);
   assert.equal(isCompletePhaseSet(DEFAULT_VERIFICATION_PHASES.slice(1)), false);
 
-  const complete = await run(DEFAULT_VERIFICATION_PHASES, ["b".repeat(40)]);
+  const status = {
+    present: true, classification: "fresh_derivation", reason: null,
+    producer_commit: "b".repeat(40), publisher_commit: "a".repeat(40), receipt_sha256: "c".repeat(64)
+  };
+  for (const previous of [undefined, { ...status, classification: "equivalent_bytes" }]) {
+    const stale = await run(DEFAULT_VERIFICATION_PHASES, ["b".repeat(40)], previous);
+    assert.deepEqual(stale.receipt.claims, COMPLETE_VERIFICATION_CLAIMS);
+    assert.ok(stale.receipt.unverified.some(({ proof_class }) => proof_class === "producer_derivation"));
+  }
+  const complete = await run(DEFAULT_VERIFICATION_PHASES, ["b".repeat(40)], status);
+  assert.equal(complete.receipt.version, "bounder-verification/v2");
   assert.equal(complete.receipt.scope, "complete");
   assert.deepEqual(complete.receipt.claims, [...COMPLETE_VERIFICATION_CLAIMS, "producer_derivation", "cross_repository_compatibility"]);
   const latest = await readFile(join(outputRoot, "latest.json"), "utf8");

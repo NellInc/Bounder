@@ -3,7 +3,14 @@ import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { DERIVATION_VERSION, PRODUCER_REPOSITORY, PUBLISHED_OUTPUTS, SHARED_CONTRACTS,
+  validateRecordInventory, verifyRecordInventory } from "./verify-producer-derivation.mjs";
 import { isMainModule, repositoryRoot } from "./lib/system-model.mjs";
+
+export const CHECKOUT_INTEGRATION_LIMIT = Object.freeze({
+  proof_class: "checkout_integration",
+  reason: "outside this receipt, required separately by Site quality and Pages verification"
+});
 
 export const DEFAULT_VERIFICATION_PHASES = Object.freeze([
   Object.freeze({ id: "descriptor", command: "npm", args: ["run", "system:check"], timeout_ms: 60_000 }),
@@ -12,6 +19,7 @@ export const DEFAULT_VERIFICATION_PHASES = Object.freeze([
   Object.freeze({ id: "unit-coverage", command: "npm", args: ["run", "test:coverage"], timeout_ms: 900_000 }),
   Object.freeze({ id: "publication-build", command: "npm", args: ["run", "build"], timeout_ms: 300_000 }),
   Object.freeze({ id: "browser", command: "npm", args: ["run", "test:browser"], timeout_ms: 1_200_000 }),
+  Object.freeze({ id: "atlas", command: "npm", args: ["run", "test:atlas"], timeout_ms: 180_000 }),
   Object.freeze({ id: "design-lint", command: "node_modules/.bin/impeccable", args: ["detect", "."], timeout_ms: 300_000 }),
   Object.freeze({ id: "documentation", command: "npm", args: ["run", "docs:check"], timeout_ms: 60_000 })
 ]);
@@ -26,6 +34,19 @@ export const PRODUCER_VERIFICATION_CLAIMS = Object.freeze(["producer_derivation"
 export function isCompletePhaseSet(phases) {
   const ids = new Set(phases.map(({ id }) => id));
   return DEFAULT_VERIFICATION_PHASES.every(({ id }) => ids.has(id));
+}
+
+// Inspection and sealing must agree about each recorded phase, including optional ones.
+export function phaseFailure(records) {
+  const ids = new Set();
+  for (const phase of Array.isArray(records) ? records : []) {
+    const id = phase?.id;
+    if (typeof id !== "string" || !id || ids.has(id)) return "has an invalid or duplicate phase";
+    ids.add(id);
+    if (phase.exit_code !== 0 || phase.timed_out !== false || phase.signal) return `records a failed ${id} phase`;
+  }
+  const missing = DEFAULT_VERIFICATION_PHASES.find(({ id }) => !ids.has(id));
+  return missing ? `did not run the ${missing.id} phase` : null;
 }
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -182,15 +203,17 @@ export async function executeVerificationPhase(phase, {
   });
 }
 
+export const VERIFICATION_VERSION = "bounder-verification/v2";
 export const NO_PRODUCER_RECEIPT_REASON = "no producer-derivation receipt is present";
 
 // Detected drift, an unreadable receipt, and an absent run are three different provenance
 // facts. Returning the distinguishing reason keeps the verification receipt from describing a
 // caught drift with the same words it uses for a producer run that never happened.
-export async function readProducerReceiptStatus(root) {
-  let producerReceipt;
+export async function readProducerReceiptStatus(root, publisherCommit) {
+  let producerReceipt, source;
   try {
-    producerReceipt = JSON.parse(await readFile(join(root, "artifacts", "producer-derivation", "latest.json"), "utf8"));
+    source = await readFile(join(root, "artifacts", "producer-derivation", "latest.json"));
+    producerReceipt = JSON.parse(source.toString("utf8"));
   } catch (error) {
     const absent = error?.code === "ENOENT";
     return {
@@ -200,18 +223,48 @@ export async function readProducerReceiptStatus(root) {
     };
   }
   try {
-    const statement = producerReceipt.producer_statement;
-    if (producerReceipt.success !== true || producerReceipt.version !== "bounder-producer-derivation-verification/v1" || !statement || statement.version !== "bounder-evidence-provenance/v1") {
+    const statement = producerReceipt?.producer_statement;
+    const legacy = producerReceipt?.version === "bounder-producer-derivation-verification/v1";
+    if (producerReceipt?.success !== true || (!legacy && producerReceipt.version !== DERIVATION_VERSION) ||
+        statement?.version !== "bounder-evidence-provenance/v1") {
       throw new Error("producer receipt is not successful and complete");
     }
-    for (const record of [...statement.contracts, ...statement.outputs.filter(({ path }) => path.startsWith("data/"))]) {
-      const bytes = await readFile(join(root, record.path));
-      if (bytes.byteLength !== record.bytes || hash(bytes) !== record.sha256) throw new Error(`producer receipt drift: ${record.path}`);
+    const producer = statement.producer_source;
+    const publisher = producerReceipt.publisher;
+    if (!/^[a-f0-9]{40}$/u.test(producer?.commit) || producerReceipt.producer?.commit !== producer.commit ||
+        producer.repository !== PRODUCER_REPOSITORY || producerReceipt.producer.repository !== PRODUCER_REPOSITORY ||
+        producer.clean !== true || !/^[a-f0-9]{40}$/u.test(publisher?.commit) ||
+        publisher.repository !== "https://github.com/NellInc/Bounder") {
+      throw new Error("producer receipt source identity mismatch");
     }
-    return { present: true, producer_commits: [statement.producer_source.commit], reason: null };
+    validateRecordInventory(statement.inputs, "producer inputs");
+    validateRecordInventory(statement.outputs, "producer outputs");
+    const outputs = statement.outputs.filter(({ path }) => path.startsWith("data/"));
+    if (SHARED_CONTRACTS.some((name) => !statement.contracts.some(({ path }) => path === `schemas/${name}`)) ||
+        PUBLISHED_OUTPUTS.some((name) => !outputs.some(({ path }) => path === name))) {
+      throw new Error("producer receipt lacks required published records");
+    }
+    await verifyRecordInventory(root, statement.contracts, "producer contracts", "producer receipt drift");
+    await verifyRecordInventory(root, outputs, "producer outputs", "producer receipt drift");
+    const fresh = !legacy && publisher.commit === publisherCommit;
+    return {
+      present: true, producer_commits: fresh ? [producer.commit] : [],
+      classification: fresh ? "fresh_derivation" : "equivalent_bytes",
+      publisher_commit: publisher.commit, producer_commit: producer.commit, receipt_sha256: hash(source),
+      reason: fresh ? null : legacy ? "legacy receipt did not verify declared inputs" : "derivation belongs to a different publisher commit"
+    };
   } catch (error) {
     return { present: true, producer_commits: [], reason: error.message };
   }
+}
+
+export function hasFreshDerivation(candidate) {
+  const status = candidate?.producer_receipt_status;
+  return candidate?.dirty === false && status?.present === true && status.classification === "fresh_derivation" &&
+    status.reason === null && /^[a-f0-9]{64}$/u.test(status.receipt_sha256) &&
+    /^[a-f0-9]{40}$/u.test(status.publisher_commit) && status.publisher_commit === candidate.publisher_commit &&
+    /^[a-f0-9]{40}$/u.test(status.producer_commit) && candidate.producer_commits?.length === 1 &&
+    status.producer_commit === candidate.producer_commits[0];
 }
 
 async function readCandidate(root) {
@@ -225,11 +278,11 @@ async function readCandidate(root) {
     runGit(["rev-parse", "HEAD"]),
     runGit(["status", "--porcelain=v1", "--untracked-files=all"])
   ]);
-  const producerStatus = await readProducerReceiptStatus(root);
+  const { producer_commits, ...producerStatus } = await readProducerReceiptStatus(root, commit);
   return {
     publisher_commit: commit,
-    producer_commits: producerStatus.producer_commits,
-    producer_receipt_status: { present: producerStatus.present, reason: producerStatus.reason },
+    producer_commits,
+    producer_receipt_status: producerStatus,
     dirty: status.length > 0
   };
 }
@@ -305,7 +358,7 @@ export async function runVerification({
       log_sha256: hash(log)
     };
     results.push(phaseResult);
-    if (phaseResult.exit_code !== 0 || phaseResult.timed_out) {
+    if (phaseResult.exit_code !== 0 || phaseResult.timed_out || phaseResult.signal) {
       failed = true;
       reportPhaseFailure(logger, phase.id, log);
     }
@@ -315,8 +368,9 @@ export async function runVerification({
   // A focused run proves only the phases it ran. It claims nothing, says why, and never replaces
   // latest.json, which release sealing reads as the complete gate's receipt.
   const complete = isCompletePhaseSet(phases);
+  const fresh = hasFreshDerivation(candidate);
   const receipt = {
-    version: "bounder-verification/v1",
+    version: VERIFICATION_VERSION,
     scope: complete ? "complete" : "focused",
     candidate,
     started_at: startedAt,
@@ -326,17 +380,18 @@ export async function runVerification({
     artifacts: await hashArtifacts(root, artifactPaths),
     claims: failed || !complete ? [] : [
       ...COMPLETE_VERIFICATION_CLAIMS,
-      ...(candidate.producer_commits.length ? PRODUCER_VERIFICATION_CLAIMS : [])
+      ...(fresh ? PRODUCER_VERIFICATION_CLAIMS : [])
     ],
     unverified: [
       ...unverified,
+      CHECKOUT_INTEGRATION_LIMIT,
       ...(complete ? [] : [{
         proof_class: "complete_verification",
         reason: `focused run of ${phases.map(({ id }) => id).join(", ")}; only the complete gate supports release claims`
       }]),
-      ...(candidate.producer_commits.length ? [] : [{
+      ...(fresh ? [] : [{
         proof_class: "producer_derivation",
-        reason: candidate.producer_receipt_status?.reason || NO_PRODUCER_RECEIPT_REASON
+        reason: candidate.producer_receipt_status?.reason || "no fresh derivation bound to this clean publisher commit"
       }]),
       { proof_class: "deployment_parity", reason: "no live verification was authorized" },
       { proof_class: "physical_safety", reason: "simulation and repository proof cannot establish physical safety" },

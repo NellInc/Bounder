@@ -21,9 +21,10 @@
     "verify:producer": "node scripts/verify-producer-derivation.mjs",
     "verify:changed": "node scripts/verify-changed.mjs",
     "check:live": "node scripts/check-live.mjs",
+    "test:atlas": "python3 -B -m unittest scripts/test_nb3_town_atlas.py",
     "test:coverage": "node scripts/coverage.mjs",
     "test:browser": "playwright test",
-    "quality": "npm run test:coverage && npm run test:browser && node_modules/.bin/impeccable detect .",
+    "quality": "npm run test:atlas && npm run test:coverage && npm run test:browser && node_modules/.bin/impeccable detect .",
     "verify": "node scripts/verify.mjs"
   },
   "engines": {

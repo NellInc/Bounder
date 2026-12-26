@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
 import { lstat, mkdtemp, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +9,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 
 export const repositoryRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 export const PRODUCER_REPOSITORY = "https://github.com/NellInc/Bounder-from-org";
+export const DERIVATION_VERSION = "bounder-producer-derivation-verification/v2";
 export const PRODUCER_DEFAULT_REF = "master";
 export const MAX_EXPORT_BYTES = 50 * 1024 * 1024;
 export const SHARED_CONTRACTS = Object.freeze([
@@ -37,7 +39,7 @@ const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const compare = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
 
 function validateRelativePath(value, label = "path") {
-  if (typeof value !== "string" || !value || isAbsolute(value) || value.includes("\\") || value.includes("\0")) {
+  if (typeof value !== "string" || value.length > 4096 || !/^[A-Za-z0-9._/-]+$/u.test(value) || isAbsolute(value)) {
     throw new Error(`${label} is unsafe`);
   }
   const normalized = value.split("/");
@@ -81,6 +83,7 @@ function normalizeRemote(value) {
 
 export function validateRecordInventory(records, label) {
   if (!Array.isArray(records) || records.length === 0) throw new Error(`${label} inventory is empty`);
+  if (records.length > 10000) throw new Error(`${label} inventory is too large`);
   const paths = records.map((record) => record?.path);
   if (new Set(paths).size !== paths.length) throw new Error(`${label} inventory has duplicate paths`);
   if (JSON.stringify([...paths].sort(compare)) !== JSON.stringify(paths)) throw new Error(`${label} inventory is not sorted`);
@@ -91,17 +94,39 @@ export function validateRecordInventory(records, label) {
   }
 }
 
-export async function verifyRecordInventory(root, records, label) {
+export async function verifyRecordInventory(root, records, label, mismatch = `${label} hash mismatch`) {
   validateRecordInventory(records, label);
   for (const record of records) {
     const bytes = await fileBytes(root, record.path, `${label} ${record.path}`);
     if (bytes.byteLength !== record.bytes || sha256(bytes) !== record.sha256) {
-      throw new Error(`${label} hash mismatch: ${record.path}`);
+      throw new Error(`${mismatch}: ${record.path}`);
     }
   }
 }
 
-export async function verifyProducerExport({ siteRoot, exportRoot, expectedCommit }) {
+// Read the named revision's raw blobs, independent of checkout filters, local
+// modifications or replacement refs. This proves only the inputs declared.
+const execFileAsync = promisify(execFile);
+export async function verifyCommittedInputs(root, commit, inputs) {
+  validateRecordInventory(inputs, "producer inputs");
+  if (!root || !/^[a-f0-9]{40}$/u.test(commit)) throw new Error("producer inputs require a pinned revision");
+  const readGit = async (args, maxBuffer) => (await execFileAsync("/usr/bin/git", [
+    "--no-optional-locks", "--literal-pathspecs", "-C", root, ...args
+  ], {
+    encoding: "buffer", maxBuffer, timeout: 30000,
+    env: { ...process.env, GIT_NO_REPLACE_OBJECTS: "1", GIT_NO_LAZY_FETCH: "1", GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" }
+  })).stdout;
+  for (const record of inputs) {
+    const entry = await readGit(["ls-tree", "-lz", "--full-tree", commit, "--", record.path], 8192);
+    const match = /^100(?:644|755) blob ([a-f0-9]{40}) +(\d+)\t([^\0]+)\0$/u.exec(entry.toString());
+    if (!match || match[3] !== record.path) throw new Error(`producer input is not a committed regular file: ${record.path}`);
+    if (Number(match[2]) !== record.bytes) throw new Error(`producer input size mismatch: ${record.path}`);
+    const bytes = await readGit(["cat-file", "blob", match[1]], record.bytes + 1);
+    if (bytes.length !== record.bytes || sha256(bytes) !== record.sha256) throw new Error(`producer input hash mismatch: ${record.path}`);
+  }
+}
+
+export async function verifyProducerExport({ siteRoot, exportRoot, producerRoot, expectedCommit }) {
   const source = await fileBytes(exportRoot, "bounder-evidence-provenance.v1.json", "producer provenance");
   const provenance = JSON.parse(source.toString("utf8"));
   const schema = JSON.parse(await readFile(join(siteRoot, "schemas", "bounder-evidence-provenance-v1.schema.json"), "utf8"));
@@ -136,6 +161,7 @@ export async function verifyProducerExport({ siteRoot, exportRoot, expectedCommi
     ]);
     if (!siteBytes.equals(producerBytes)) throw new Error(`producer-derived evidence drift: ${path}`);
   }
+  await verifyCommittedInputs(producerRoot, expectedCommit, provenance.inputs);
   return Object.freeze({ provenance, provenance_sha256: sha256(source) });
 }
 
@@ -147,7 +173,7 @@ export async function execute(command, args, { cwd, timeoutMs = 600_000, escalat
   return new Promise((resolvePromise, rejectPromise) => {
     const child = spawn(command, args, {
       cwd,
-      env: { ...process.env, CI: process.env.CI || "1", GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0", LC_ALL: "C", TZ: "UTC" },
+      env: { ...process.env, CI: process.env.CI || "1", GIT_NO_REPLACE_OBJECTS: "1", GIT_NO_LAZY_FETCH: "1", GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0", LC_ALL: "C", TZ: "UTC" },
       stdio: ["ignore", "pipe", "pipe"],
       detached: true
     });
@@ -300,9 +326,9 @@ export async function verifyProducerDerivation({
     } finally {
       await workspace.dispose();
     }
-    const result = await exportVerifier({ siteRoot, exportRoot, expectedCommit: producer.commit });
+    const result = await exportVerifier({ siteRoot, exportRoot, producerRoot: producer.root, expectedCommit: producer.commit });
     const receipt = {
-      version: "bounder-producer-derivation-verification/v1",
+      version: DERIVATION_VERSION,
       producer,
       publisher: { repository: "https://github.com/NellInc/Bounder", commit: await gitRunner(siteRoot, ["rev-parse", "HEAD"]) },
       started_at: startedAt,

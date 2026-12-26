@@ -9,8 +9,8 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 
 import { OS_METADATA_NAMES, canonicalPublicPaths, inspectPublicTree } from "./build-site.mjs";
-import { PRODUCER_DEFAULT_REF } from "./verify-producer-derivation.mjs";
-import { COMPLETE_VERIFICATION_CLAIMS, DEFAULT_VERIFICATION_PHASES, PRODUCER_VERIFICATION_CLAIMS } from "./verify.mjs";
+import { DERIVATION_VERSION, PRODUCER_DEFAULT_REF, PRODUCER_REPOSITORY, validateRecordInventory } from "./verify-producer-derivation.mjs";
+import { VERIFICATION_VERSION, hasFreshDerivation, COMPLETE_VERIFICATION_CLAIMS, phaseFailure, PRODUCER_VERIFICATION_CLAIMS } from "./verify.mjs";
 
 export const repositoryRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 export const PUBLISHER_REPOSITORY = "https://github.com/NellInc/Bounder";
@@ -104,18 +104,14 @@ export function assertCompleteVerification(receipt, producerCommit) {
   if (receipt.scope !== undefined && receipt.scope !== "complete") {
     throw new Error(`publisher verification receipt is a ${receipt.scope} run, not the complete gate`);
   }
-  const phases = new Map((Array.isArray(receipt.phases) ? receipt.phases : []).map((phase) => [phase?.id, phase]));
-  for (const { id } of DEFAULT_VERIFICATION_PHASES) {
-    const phase = phases.get(id);
-    if (!phase) throw new Error(`publisher verification receipt did not run the ${id} phase`);
-    if (phase.exit_code !== 0 || phase.timed_out !== false) throw new Error(`publisher verification receipt records a failed ${id} phase`);
-  }
+  const failure = phaseFailure(receipt.phases);
+  if (failure) throw new Error(`publisher verification receipt ${failure}`);
   const claims = new Set(Array.isArray(receipt.claims) ? receipt.claims : []);
   for (const claim of [...COMPLETE_VERIFICATION_CLAIMS, ...PRODUCER_VERIFICATION_CLAIMS]) {
     if (!claims.has(claim)) throw new Error(`publisher verification receipt does not claim ${claim}`);
   }
   const producerCommits = Array.isArray(receipt.candidate?.producer_commits) ? receipt.candidate.producer_commits : [];
-  if (!producerCommits.includes(producerCommit)) {
+  if (producerCommits.length !== 1 || producerCommits[0] !== producerCommit) {
     throw new Error(`publisher verification receipt was not produced against producer commit ${producerCommit}`);
   }
 }
@@ -196,8 +192,8 @@ export async function buildManifestV2({
     throw new Error("VERSION must contain one canonical release version and newline");
   }
   const [producerReceipt, verificationReceipt, publicEntries] = await Promise.all([
-    fileReceipt(producerReceiptPath, "bounder-producer-derivation-verification/v1", "producer derivation"),
-    fileReceipt(verificationReceiptPath, "bounder-verification/v1", "publisher verification"),
+    fileReceipt(producerReceiptPath, DERIVATION_VERSION, "producer derivation"),
+    fileReceipt(verificationReceiptPath, VERIFICATION_VERSION, "publisher verification"),
     inspectPublicTree({ root, publicPaths })
   ]);
   const statement = producerReceipt.value.producer_statement;
@@ -210,13 +206,21 @@ export async function buildManifestV2({
   }
 
   const files = publicEntries.filter(({ type }) => type === "file").map(({ path, bytes, sha256 }) => ({ path, bytes, sha256 })).sort((left, right) => compareInventoryPaths(left.path, right.path));
-  await assertPublisherCommit(root, publisherCommit, files);
-  await assertCommitInventoryComplete(root, publisherCommit, publicPaths, files);
   if (verificationReceipt.value.candidate?.publisher_commit !== publisherCommit || verificationReceipt.value.candidate?.dirty !== false) {
     throw new Error("publisher verification receipt is not for the clean source commit");
   }
   assertCompleteVerification(verificationReceipt.value, statement.producer_source.commit);
+  await assertPublisherCommit(root, publisherCommit, files);
+  await assertCommitInventoryComplete(root, publisherCommit, publicPaths, files);
   assertStatementMatchesInventory(statement, files);
+  validateRecordInventory(statement.inputs, "producer inputs");
+  if (producerReceipt.value.publisher?.commit !== publisherCommit || producerReceipt.value.publisher.repository !== PUBLISHER_REPOSITORY ||
+      producerReceipt.value.producer.repository !== PRODUCER_REPOSITORY || statement.producer_source.repository !== PRODUCER_REPOSITORY ||
+      statement.producer_source.clean !== true) throw new Error("producer receipt source identity mismatch");
+  const { candidate } = verificationReceipt.value;
+  if (!hasFreshDerivation(candidate) || candidate.producer_receipt_status.receipt_sha256 !== producerReceipt.sha256) {
+    throw new Error("verification does not bind the exact fresh producer receipt");
+  }
   const producerPaths = new Set([...(statement.contracts || []), ...(statement.outputs || [])].map(({ path }) => path));
   const timestamp = Number((await git(root, ["show", "-s", "--format=%ct", publisherCommit])).trim());
   if (!Number.isSafeInteger(timestamp) || timestamp < 0) throw new Error("publisher commit timestamp is invalid");

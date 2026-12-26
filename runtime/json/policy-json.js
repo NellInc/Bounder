@@ -1,20 +1,7 @@
+import { normalizedDecimal } from "./decimal.js";
 import { MAX_JSON_DEPTH, MAX_VECTOR_BYTES, assertSafeInteger, hasUnpairedSurrogate, toBytes } from "../policy/primitives.js";
 
 const NUMBER_PATTERN = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/uy;
-
-const normalizedDecimal = (token) => {
-  const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(token);
-  if (!match) return undefined;
-  const [, sign, integer, fraction = "", exponent = "0"] = match;
-  let digits = `${integer}${fraction}`.replace(/^0+/, "");
-  if (digits === "") return "0e0";
-  let scale = BigInt(exponent) - BigInt(fraction.length);
-  while (digits.endsWith("0")) {
-    digits = digits.slice(0, -1);
-    scale += 1n;
-  }
-  return `${sign}${digits}e${scale}`;
-};
 
 export const parseStrictJSON = (input, label = "JSON", { maxBytes = MAX_VECTOR_BYTES, maxDepth = MAX_JSON_DEPTH } = {}) => {
   assertSafeInteger(maxBytes, "JSON byte limit", { min: 1 });

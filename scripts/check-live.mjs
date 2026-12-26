@@ -1,13 +1,15 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { isMainModule, repositoryRoot } from "./lib/cli-helpers.mjs";
+import { MAX_PUBLIC_ENTRIES, MAX_PUBLIC_FILE_BYTES, MAX_PUBLIC_TOTAL_BYTES, validateSafeRelativePath } from "./build-site.mjs";
 
 // Read-only post-deployment observation: verifies that the site at --url serves this checkout's
 // VERSION and an HTML homepage, and (with --full / --apex-url) that the homepage is this checkout's
 // index.html, its canonical metadata, the custom 404 page, /simulator.html, /.well-known/security.txt,
-// and the apex redirect to the canonical origin. It sends GET requests only and writes nothing,
-// turning "deployed" into "verified in the served bytes".
+// and the apex redirect to the canonical origin. --parity FILE additionally verifies the
+// root page and the served file bytes against a local deploy inventory. GET requests only.
 // It checks publication only; it says nothing about the continuity feed, whose own /health
 // endpoint reports freshness.
 
@@ -42,10 +44,11 @@ export function parseCheckLiveArguments(args) {
       options.full = true;
       continue;
     }
-    if (!["--url", "--apex-url", "--expect-version", "--attempts", "--delay-ms"].includes(name)) throw new Error(`unknown check:live argument: ${name}`);
+    if (!["--url", "--apex-url", "--expect-version", "--attempts", "--delay-ms", "--parity"].includes(name)) throw new Error(`unknown check:live argument: ${name}`);
     const value = args[index += 1];
     if (!value) throw new Error(`${name} requires a value`);
     if (name === "--url") options.url = value;
+    else if (name === "--parity") options.parity = value;
     else if (name === "--apex-url") options.apexUrl = value;
     else if (name === "--expect-version") options.expectVersion = value;
     else {
@@ -62,7 +65,7 @@ export function parseCheckLiveArguments(args) {
   return options;
 }
 
-async function readBoundedText(response, maxBytes = MAX_LIVE_RESPONSE_BYTES) {
+async function readBoundedBytes(response, maxBytes = MAX_LIVE_RESPONSE_BYTES) {
   const declared = Number(response.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > maxBytes) {
     throw new Error(`response exceeds ${maxBytes}-byte limit`);
@@ -72,7 +75,7 @@ async function readBoundedText(response, maxBytes = MAX_LIVE_RESPONSE_BYTES) {
     if (buffer.byteLength > maxBytes) {
       throw new Error(`response exceeds ${maxBytes}-byte limit`);
     }
-    return new TextDecoder("utf-8").decode(buffer);
+    return buffer;
   }
   const reader = response.body.getReader();
   const chunks = [];
@@ -97,7 +100,7 @@ async function readBoundedText(response, maxBytes = MAX_LIVE_RESPONSE_BYTES) {
     combined.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder("utf-8").decode(combined);
+  return combined;
 }
 
 async function fetchText(fetchImpl, url, timeoutMs, { maxBytes = MAX_LIVE_RESPONSE_BYTES, allowedOrigins } = {}) {
@@ -117,12 +120,73 @@ async function fetchText(fetchImpl, url, timeoutMs, { maxBytes = MAX_LIVE_RESPON
       throw new Error(`redirected across origins from ${origins[0]} to ${finalOrigin}`);
     }
   }
+  const bytes = await readBoundedBytes(response, maxBytes);
   return {
     status: response.status,
     finalOrigin,
     contentType: response.headers.get("content-type") || "",
-    body: await readBoundedText(response, maxBytes)
+    bytes,
+    body: new TextDecoder("utf-8").decode(bytes)
   };
+}
+
+// The verify job owns completeness. Check the supplied inventory before making any requests.
+function prepareParity(inventory) {
+  if (!Array.isArray(inventory?.files) || inventory.files.length > MAX_PUBLIC_ENTRIES) throw new Error("invalid parity inventory files");
+  const pending = new Map();
+  let totalBytes = 0;
+  for (const file of inventory.files) {
+    const path = validateSafeRelativePath(file?.path, "parity path");
+    if (pending.has(path) || !Number.isSafeInteger(file.bytes) || file.bytes < 0 || file.bytes > MAX_PUBLIC_FILE_BYTES ||
+        typeof file.sha256 !== "string" || !/^[a-f0-9]{64}$/u.test(file.sha256)) throw new Error(`invalid or duplicate parity entry: ${path}`);
+    totalBytes += file.bytes;
+    if (totalBytes > MAX_PUBLIC_TOTAL_BYTES) throw new Error("parity inventory exceeds publication budget");
+    pending.set(path, file);
+  }
+  if (!pending.has("index.html") || !pending.has("VERSION")) throw new Error("parity inventory requires index.html and VERSION");
+  // GitHub Pages uses the custom-domain file as metadata. Keep it in the accounting.
+  const excluded = pending.delete("CNAME") ? [{ path: "CNAME", reason: "GitHub Pages custom domain metadata" }] : [];
+  return { pending, excluded, total: inventory.files.length, homepage: pending.get("index.html") };
+}
+
+// Stream binary assets without decoding or buffering a video. Fetch the visitor's paths
+// without cache-busting query strings, retaining only mismatches between attempts.
+async function compareParityFile(base, file, fetchImpl) {
+  const route = file.path.split("/").map(encodeURIComponent).join("/");
+  const response = await fetchImpl(new URL(route, base).href, {
+    method: "GET", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  });
+  if (response.status !== 200) {
+    await response.body?.cancel();
+    throw new Error(`HTTP ${response.status}`);
+  }
+  const hash = createHash("sha256");
+  let bytes = 0;
+  for await (const chunk of response.body) {
+    bytes += chunk.byteLength;
+    if (bytes > file.bytes) throw new Error(`exceeds expected ${file.bytes} bytes`);
+    hash.update(chunk);
+  }
+  if (bytes !== file.bytes) throw new Error(`received ${bytes} bytes, expected ${file.bytes}`);
+  const actual = hash.digest("hex");
+  if (actual !== file.sha256) throw new Error(`SHA-256 ${actual}, expected ${file.sha256}`);
+}
+
+async function checkPendingFiles(url, pending, fetchImpl) {
+  const base = url.endsWith("/") ? url : `${url}/`;
+  const files = pending.values();
+  const failures = [];
+  await Promise.all(Array.from({ length: Math.min(6, pending.size) }, async () => {
+    for (const file of files) {
+      try {
+        await compareParityFile(base, file, fetchImpl);
+        pending.delete(file.path);
+      } catch (error) {
+        failures.push(`${file.path}: ${error.message}`);
+      }
+    }
+  }));
+  return failures.sort();
 }
 
 function extractMetaUrls(html, tagName, keyAttr, keyValue, valueAttr) {
@@ -141,7 +205,7 @@ function extractMetaUrls(html, tagName, keyAttr, keyValue, valueAttr) {
   return matches;
 }
 
-export async function observeLive({ url, apexUrl = "", full = false, expectedVersion, expectedHomepage = null, fetchImpl = fetch, timeoutMs = REQUEST_TIMEOUT_MS, now = () => Date.now() }) {
+export async function observeLive({ url, apexUrl = "", full = false, expectedVersion, expectedHomepage = null, parityHomepage, fetchImpl = fetch, timeoutMs = REQUEST_TIMEOUT_MS, now = () => Date.now() }) {
   const base = url.endsWith("/") ? url : `${url}/`;
   const canonicalOrigin = new URL(base).origin;
   const stamp = now();
@@ -154,6 +218,9 @@ export async function observeLive({ url, apexUrl = "", full = false, expectedVer
   else if (observedVersion !== expectedVersion) failures.push(`served VERSION is ${JSON.stringify(observedVersion.slice(0, 40))}, expected ${expectedVersion}`);
   if (home.status !== 200) failures.push(`homepage returned HTTP ${home.status}`);
   else if (!/^text\/html\b/iu.test(home.contentType)) failures.push(`homepage content type is ${home.contentType || "missing"}`);
+  else if (parityHomepage && createHash("sha256").update(home.bytes).digest("hex") !== parityHomepage.sha256) {
+    failures.push("homepage at / does not match inventory index.html");
+  }
 
   const extra = {};
   if (full) {
@@ -212,25 +279,42 @@ export async function checkLive({
   full = false,
   expectedVersion,
   expectedHomepage = null,
+  parity,
   attempts = DEFAULT_ATTEMPTS,
   delayMs = DEFAULT_DELAY_MS,
   fetchImpl = fetch,
   sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms)),
   now = () => Date.now()
 }) {
-  let last = null;
+  const plan = parity === undefined ? null : prepareParity(parity);
+  let last;
+  let smokeAttempts = 0;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    smokeAttempts = attempt;
     try {
-      last = await observeLive({ url, apexUrl, full, expectedVersion, expectedHomepage, fetchImpl, now });
+      last = await observeLive({ url, apexUrl, full, expectedVersion, expectedHomepage, parityHomepage: plan?.homepage, fetchImpl, now });
     } catch (error) {
       last = { observed_version: null, homepage_status: null, failures: [`request failed: ${error.message}`] };
     }
-    if (last.failures.length === 0) {
-      return Object.freeze({ version: "bounder-live-check/v1", url, expected_version: expectedVersion, verified: true, attempts_used: attempt, ...last });
-    }
+    if (!last.failures.length) break;
     if (attempt < attempts) await sleep(delayMs);
   }
-  return Object.freeze({ version: "bounder-live-check/v1", url, expected_version: expectedVersion, verified: false, attempts_used: attempts, ...last });
+  if (plan) {
+    const { total, excluded, pending } = plan;
+    let rounds = 0;
+    if (!last.failures.length) {
+      while (pending.size && rounds < attempts) {
+        if (rounds) await sleep(delayMs);
+        rounds += 1;
+        last.failures = await checkPendingFiles(url, pending, fetchImpl);
+      }
+    }
+    last.parity = { total, excluded, matched: total - excluded.length - pending.size, pending: pending.size, attempts_used: rounds };
+  }
+  return Object.freeze({
+    version: "bounder-live-check/v1", url, expected_version: expectedVersion,
+    verified: last.failures.length === 0, attempts_used: smokeAttempts, ...last
+  });
 }
 
 export async function runCheckLiveCli(args = process.argv.slice(2), logger = console, overrides = {}) {
@@ -249,12 +333,18 @@ export async function runCheckLiveCli(args = process.argv.slice(2), logger = con
     full: options.full,
     expectedVersion,
     expectedHomepage,
+    parity: options.parity ? JSON.parse(await readFile(options.parity, "utf8")) : undefined,
     attempts: options.attempts,
     delayMs: options.delayMs,
     ...overrides
   });
   if (options.json) logger.log(JSON.stringify(result, null, 2));
-  else if (result.verified) logger.log(`Live: ${options.url} serves VERSION ${expectedVersion} (attempt ${result.attempts_used}).`);
+  else if (result.parity) {
+    const { matched, total, pending, excluded } = result.parity;
+    logger.log(`Parity ${result.verified ? "verified" : "not verified"} for ${options.url} after ${result.attempts_used} smoke and ${result.parity.attempts_used} parity attempt(s): ${matched} matched, ${pending} pending, ${excluded.length} excluded of ${total} files.`);
+    for (const { path, reason } of excluded) logger.log(`Excluded ${path}: ${reason}`);
+    for (const failure of result.failures) logger.log(failure);
+  } else if (result.verified) logger.log(`Live: ${options.url} serves VERSION ${expectedVersion} (attempt ${result.attempts_used}).`);
   else logger.log(`Not verified: ${options.url} after ${result.attempts_used} attempt(s): ${result.failures.join("; ")}`);
   return result;
 }

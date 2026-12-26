@@ -1789,6 +1789,7 @@
 
 .continuity-proof-heading {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.8rem;
   align-items: baseline;
   justify-content: space-between;
@@ -1807,42 +1808,12 @@
 }
 
 .continuity-proof-heading strong {
-  color: var(--signal);
+  color: var(--paper);
 }
 
 .continuity-proof.is-held .continuity-proof-heading strong,
-.continuity-proof.is-held [data-resilience="authority"] {
+.continuity-proof[data-checkpoint-state="fault"] .continuity-proof-heading strong {
   color: #ff9a7f;
-}
-
-.continuity-rail {
-  display: grid;
-  grid-template-columns: 12px 1fr 12px;
-  gap: 0.42rem;
-  align-items: center;
-  margin: 0.72rem 0 0.42rem;
-}
-
-.continuity-rail i {
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--signal);
-  border-radius: 50%;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--signal) 42%, transparent);
-}
-
-.continuity-rail span {
-  height: 2px;
-  background: linear-gradient(90deg, var(--signal), color-mix(in srgb, var(--signal) 28%, transparent), var(--signal));
-}
-
-.continuity-proof.is-held .continuity-local {
-  border-color: var(--safety);
-  box-shadow: 0 0 12px rgba(184, 61, 38, 0.55);
-}
-
-.continuity-proof.is-held .continuity-rail span {
-  background: repeating-linear-gradient(90deg, var(--safety) 0 8px, transparent 8px 13px);
 }
 
 .continuity-proof dl {

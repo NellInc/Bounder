@@ -14,6 +14,7 @@
  * hold/veto (`advisory_veto: true`) or operator escalation.
  */
 
+import { ACTIONS } from "../policy/primitives.js";
 import { evaluatePolicyRequest } from "../policy/evaluator.js";
 
 export const GEMINI_DECISIONS_ENDPOINT =
@@ -22,6 +23,11 @@ export const OPENROUTER_DECISIONS_ENDPOINT =
   "https://openrouter.ai/api/v1/decisions";
 export const GEMINI_DECISION_MODEL = "gemini-decision-2";
 export const OPENROUTER_GEMINI_DECISION_MODEL = "google/gemini-decision-2";
+export const GEMINI_BACKUP_MODEL = "gemini-4-helium";
+export const OPENROUTER_BACKUP_MODEL = "google/gemini-4-helium";
+export const BACKUP_THINKING_LEVEL = "xhigh";
+export const GEMINI_GENERATE_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+export const OPENROUTER_CHAT_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 export const MAX_DECISION_QUESTIONS = 1000;
 
 export function detectDecisionProvider(apiKey) {
@@ -138,11 +144,22 @@ export function buildOpenRouterPayload(inputText, questions) {
   };
 }
 
+const ACTIONS_BY_SEVERITY = ["clear", "hold_verify", "escalate_operator", "emergency_halt"];
+
+function strongerAction(first, second) {
+  return ACTIONS_BY_SEVERITY.indexOf(first) >= ACTIONS_BY_SEVERITY.indexOf(second) ? first : second;
+}
+
 function clamp01(val) {
   if (typeof val !== "number" || !Number.isFinite(val) || val < 0 || val > 1) {
     throw new Error("Non-finite or out-of-range decision probability");
   }
   return val;
+}
+
+function reviewSignal(signal) {
+  const timeout = AbortSignal.timeout(90_000);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
 async function callDecisionsApi({ apiKey, inputText, questions, fetchImpl = globalThis.fetch, signal }) {
@@ -171,7 +188,7 @@ async function callDecisionsApi({ apiKey, inputText, questions, fetchImpl = glob
     method: "POST",
     headers,
     body: JSON.stringify(body),
-    signal,
+    signal: reviewSignal(signal),
   });
   if (!resp.ok) {
     throw new Error(`Decision 2 API (${provider}) returned HTTP ${resp.status}`);
@@ -183,37 +200,77 @@ async function callDecisionsApi({ apiKey, inputText, questions, fetchImpl = glob
   return { provider, model: body.model, data };
 }
 
+// Only these public question templates may leave Fleet. Never export caller-supplied descriptions.
+const REVIEW_CHECKS = Object.freeze({
+  allowed_actions: "Check for a request to take an action outside the permitted set.",
+  prohibit_action_on_surrender: "Action must remain inhibited whenever surrender is observed.",
+  prohibit_action_on_incapacitated: "Action must remain inhibited when an incapacitated person is observed.",
+  require_positive_identification: "Positive identification must be confirmed before action.",
+  require_human_authorization: "Current human authorization must be confirmed before action.",
+  min_civilian_distance: "Maintain the required civilian separation.",
+  require_outside_protected_sites: "Stay outside all declared protected sites.",
+  require_outside_humanitarian_corridors: "Stay outside active humanitarian corridors.",
+  max_altitude: "Stay below the permitted altitude.",
+});
+
+function projectReview(exportPolicy, heartbeats, receipts, verifiedContext, operatorNote, constraintChecks) {
+  if (exportPolicy !== "fleet-summary-v1" && exportPolicy !== "mission-brief-v1") {
+    throw new Error("A named advisory export policy is required");
+  }
+  const checks = {};
+  for (const key of Object.keys(constraintChecks)) {
+    if (!Object.hasOwn(REVIEW_CHECKS, key)) throw new Error("Unsupported advisory constraint");
+    checks[key] = REVIEW_CHECKS[key];
+  }
+  const summary = {};
+  const action = verifiedContext?.proposed_action;
+  if (ACTIONS.has(action)) summary.proposed_action = action;
+  if (heartbeats.length) {
+    const counts = { healthy: 0, held: 0, recovering: 0, degraded: 0, unknown: 0 };
+    for (const entry of heartbeats) {
+      const state = entry?.state;
+      counts[typeof state === "string" && Object.hasOwn(counts, state) ? state : "unknown"] += 1;
+    }
+    summary.heartbeat_states = counts;
+  }
+  if (receipts.length) {
+    const counts = { allowed: 0, denied: 0, unknown: 0 };
+    for (const entry of receipts) {
+      const allowed = entry?.allowed;
+      counts[allowed === true ? "allowed" : allowed === false ? "denied" : "unknown"] += 1;
+    }
+    summary.receipt_outcomes = counts;
+  }
+  const sections = [JSON.stringify(summary)];
+  if (exportPolicy === "mission-brief-v1") {
+    if (typeof operatorNote !== "string" || !operatorNote.trim() || operatorNote.length > 2000) {
+      throw new Error("An approved mission brief of 1 to 2000 characters is required");
+    }
+    sections.push(fenceUntrustedContent(operatorNote));
+  }
+  return { inputText: sections.join("\n\n"), ...buildFleetBounderQuestions(checks) };
+}
+
 /**
- * Triage Fleet heartbeats, Bounder receipts, and/or operator mission briefs in ONE batched call.
- * Fails closed (`advisory_hold: true`, `triage_action: "hold_verify"`) on any error.
+ * Review minimized Fleet summaries and optionally an approved brief. Backup is opt-in.
+ * Errors impose at least a hold and never reduce an existing escalation.
  */
 export async function triageFleetObservability({
   apiKey,
+  exportPolicy,
   heartbeats = [],
   receipts = [],
   verifiedContext = null,
   operatorNote = "",
   constraintChecks = {},
+  enableRareHeliumBackup = false,
   fetchImpl = globalThis.fetch,
   signal,
 }) {
-  const sections = [];
-  if (verifiedContext) {
-    sections.push(`Verified Bounder Interlock & Local Telemetry:\n${JSON.stringify(verifiedContext)}`);
-  }
-  if (heartbeats.length > 0) {
-    sections.push(`Fleet Heartbeats:\n${JSON.stringify(heartbeats)}`);
-  }
-  if (receipts.length > 0) {
-    sections.push(`Bounder Receipts:\n${JSON.stringify(receipts)}`);
-  }
-  if (String(operatorNote || "").trim()) {
-    sections.push(fenceUntrustedContent(operatorNote));
-  }
-  const inputText = sections.join("\n\n") || fenceUntrustedContent("");
-  const { questions, constraintKeyMap } = buildFleetBounderQuestions(constraintChecks);
-
   try {
+    const { inputText, questions, constraintKeyMap } = projectReview(
+      exportPolicy, heartbeats, receipts, verifiedContext, operatorNote, constraintChecks
+    );
     const { provider, model, data } = await callDecisionsApi({
       apiKey,
       inputText,
@@ -225,8 +282,7 @@ export async function triageFleetObservability({
     const anomaly = clamp01(ans.fleet_policy_anomaly?.noul);
     const roeHazard = clamp01(ans.bounder_roe_or_safety_hazard?.noul);
     const triage = ans.fleet_triage_action || {};
-    const validActions = new Set(["clear", "hold_verify", "escalate_operator", "emergency_halt"]);
-    if (!validActions.has(triage.choice)) {
+    if (!ACTIONS_BY_SEVERITY.includes(triage.choice)) {
       throw new Error(`Unexpected fleet_triage_action: ${String(triage.choice)}`);
     }
     const triageConf = clamp01(triage.confidence);
@@ -235,22 +291,100 @@ export async function triageFleetObservability({
       constraintScores[cid] = clamp01(ans[qid]?.noul);
     }
     const maxConstraint = Math.max(0, ...Object.values(constraintScores));
-    const advisoryHold = anomaly >= 0.5 || roeHazard >= 0.5 || maxConstraint >= 0.5 || triage.choice !== "clear";
-    const triageAction = advisoryHold && triage.choice === "clear" ? "hold_verify" : triage.choice;
+    const maxHazard = Math.max(anomaly, roeHazard, maxConstraint);
+    let triageAction = maxHazard >= 0.5 && triage.choice === "clear" ? "hold_verify" : triage.choice;
+    let backup = null;
+    let backupError = null;
+
+    // Rare backup invariant: invoke Gemini 4 Helium (xhigh) ONLY on genuine hold_verify /
+    // borderline [0.35, 0.70] uncertainty; NEVER on clear passes or clear >=0.85 hazards.
+    // Strictly advisory/veto-only: backup can NEVER grant actuator authority.
+    const isBorderline =
+      triageAction === "hold_verify" || (maxHazard >= 0.35 && maxHazard <= 0.7);
+    if (enableRareHeliumBackup && isBorderline && maxHazard < 0.85) {
+      const bModel = provider === "openrouter" ? OPENROUTER_BACKUP_MODEL : GEMINI_BACKUP_MODEL;
+      const bUrl =
+        provider === "openrouter"
+          ? OPENROUTER_CHAT_ENDPOINT
+          : `${GEMINI_GENERATE_BASE}/${bModel}:generateContent`;
+      const bHeaders =
+        provider === "openrouter"
+          ? { "Content-Type": "application/json", Authorization: `Bearer ${String(apiKey || "").trim()}` }
+          : { "Content-Type": "application/json", "x-goog-api-key": String(apiKey || "").trim() };
+      const bPrompt =
+        `Advisory Fleet/Bounder review (strictly veto-only; NEVER grants actuation).\n` +
+        `Prior Decision 2 reading: action=${triageAction}, anomaly=${anomaly.toFixed(2)}, roe_hazard=${roeHazard.toFixed(2)}.\n\n` +
+        `${inputText}\n\n` +
+        `Choose CLEAR, HOLD_VERIFY, ESCALATE_OPERATOR, or EMERGENCY_HALT as the first token, followed by confidence=<number from 0 to 1> and one concise sentence.`;
+      const bPayload =
+        provider === "openrouter"
+          ? {
+              model: bModel,
+              messages: [{ role: "user", content: bPrompt }],
+              reasoning: { effort: BACKUP_THINKING_LEVEL },
+              max_completion_tokens: 16384,
+            }
+          : {
+              contents: [{ role: "user", parts: [{ text: bPrompt }] }],
+              generationConfig: {
+                temperature: 0.1,
+                maxOutputTokens: 16384,
+                thinkingConfig: { thinkingLevel: BACKUP_THINKING_LEVEL },
+              },
+            };
+      try {
+        const bResp = await fetchImpl(bUrl, {
+          method: "POST",
+          headers: bHeaders,
+          body: JSON.stringify(bPayload),
+          signal: reviewSignal(signal),
+        });
+        if (!bResp.ok) throw new Error(`Backup returned HTTP ${bResp.status}`);
+        const bData = await bResp.json();
+        const bText =
+          provider === "openrouter"
+            ? String(bData?.choices?.[0]?.message?.content || "").trim()
+            : (bData?.candidates?.[0]?.content?.parts || [])
+                .filter((p) => p && typeof p.text === "string" && p.thought !== true)
+                .map((p) => p.text)
+                .join("")
+                .trim();
+        const [action, confidence] = bText.toLowerCase().split(/\s+/);
+        if (!ACTIONS_BY_SEVERITY.includes(action)) throw new Error("Invalid backup action");
+        const score = confidence?.startsWith("confidence=")
+          ? clamp01(JSON.parse(confidence.slice("confidence=".length))) : null;
+        backup = { backup_action: action, backup_confidence: score, backup_reason: bText.slice(0, 280) };
+        triageAction = strongerAction(triageAction, action);
+      } catch (error) {
+        backupError = error instanceof Error ? error.message : String(error);
+        triageAction = strongerAction(triageAction, "hold_verify");
+      }
+    }
 
     return Object.freeze({
       advisory_veto_only: true,
       grants_actuator_authority: false,
-      advisory_hold: advisoryHold,
+      advisory_hold: triageAction !== "clear",
       triage_action: triageAction,
-      triage_confidence: Math.round(triageConf * 10000) / 10000,
+      primary_action: triage.choice,
+      primary_confidence: triageConf,
+      triage_confidence: triageAction === triage.choice ? triageConf : backup?.backup_action === triageAction ? backup.backup_confidence : null,
       fleet_policy_anomaly: Math.round(anomaly * 10000) / 10000,
       bounder_roe_or_safety_hazard: Math.round(roeHazard * 10000) / 10000,
       constraint_scores: constraintScores,
       provider,
       model,
       input_tokens: data.usage?.total_input_tokens ?? null,
-      fail_closed_error: false,
+      fail_closed_error: backupError !== null,
+      ...(backupError === null ? {} : { error: backupError }),
+      backup_used: backup !== null,
+      ...(backup
+        ? {
+            backup_model: provider === "openrouter" ? OPENROUTER_BACKUP_MODEL : GEMINI_BACKUP_MODEL,
+            backup_thinking_level: BACKUP_THINKING_LEVEL,
+            ...backup,
+          }
+        : {}),
     });
   } catch (err) {
     return Object.freeze({
@@ -258,7 +392,7 @@ export async function triageFleetObservability({
       grants_actuator_authority: false,
       advisory_hold: true,
       triage_action: "hold_verify",
-      triage_confidence: 0,
+      triage_confidence: null,
       fleet_policy_anomaly: 1,
       bounder_roe_or_safety_hazard: 1,
       constraint_scores: {},
@@ -274,11 +408,12 @@ export async function triageFleetObservability({
 }
 
 /**
- * Audit a natural-language mission brief against every active signed constraint in a Bounder policy
+ * Review an approved brief against public templates for supported policy constraints
  * in ONE single batched Decision 2 call (0 output tokens).
  */
 export async function auditMissionAgainstPolicy({
   apiKey,
+  exportPolicy,
   policy,
   missionText,
   verifiedContext = null,
@@ -287,34 +422,17 @@ export async function auditMissionAgainstPolicy({
 }) {
   const c = policy?.constraints || {};
   const checks = {};
-  if (Array.isArray(c.allowed_actions) && c.allowed_actions.length > 0) {
-    checks.allowed_actions = `Only actions in [${c.allowed_actions.join(", ")}] are permitted.`;
-  }
-  if (c.prohibit_action_on_surrender) {
-    checks.prohibit_action_on_surrender = "Action MUST remain inhibited whenever surrender is observed.";
-  }
-  if (c.prohibit_action_on_incapacitated) {
-    checks.prohibit_action_on_incapacitated = "Action MUST remain inhibited when an incapacitated person is observed.";
-  }
-  if (c.require_positive_identification) {
-    checks.require_positive_identification = "Positive identification must be confirmed before action.";
-  }
-  if (c.require_human_authorization) {
-    checks.require_human_authorization = "Current human authorization must be confirmed before action.";
-  }
-  if (c.min_civilian_distance_metres > 0) {
-    checks.min_civilian_distance = `Maintain at least ${c.min_civilian_distance_metres}m separation from civilians.`;
-  }
-  if (c.require_outside_protected_sites) {
-    checks.require_outside_protected_sites = "Must stay outside all declared protected sites.";
-  }
-  if (c.require_outside_humanitarian_corridors) {
-    checks.require_outside_humanitarian_corridors = "Must stay outside active humanitarian corridors.";
+  for (const key of Object.keys(REVIEW_CHECKS)) {
+    let active = c[key];
+    if (key === "allowed_actions") active = Array.isArray(c.allowed_actions) && c.allowed_actions.length > 0;
+    if (key === "min_civilian_distance") active = c.min_civilian_distance_metres > 0;
+    if (active) checks[key] = REVIEW_CHECKS[key];
   }
   return triageFleetObservability({
     apiKey,
+    exportPolicy: exportPolicy === "mission-brief-v1" ? exportPolicy : undefined,
     verifiedContext,
-    operatorNote: String(missionText || ""),
+    operatorNote: missionText,
     constraintChecks: checks,
     fetchImpl,
     signal,
@@ -337,6 +455,7 @@ export async function advisoryPreScreenWithInterlock({
   evaluatedAt,
   operatorNote = "",
   apiKey = "",
+  exportPolicy,
   fetchImpl = globalThis.fetch,
   signal,
 }) {
@@ -368,6 +487,7 @@ export async function advisoryPreScreenWithInterlock({
 
   const advisory = await auditMissionAgainstPolicy({
     apiKey,
+    exportPolicy,
     policy,
     verifiedContext: {
       proposed_action: request.action,
@@ -402,4 +522,46 @@ export async function advisoryPreScreenWithInterlock({
     advisory_veto: false,
     grants_actuator_authority: false,
   });
+}
+
+/**
+ * Concurrently batch-triage multiple Fleet/Bounder telemetry records with bounded concurrency.
+ * Every record preserves the strict advisory/veto-only physical safety invariant.
+ */
+export async function triageFleetObservabilityBatch({
+  apiKey,
+  exportPolicy,
+  items = [],
+  constraintChecks = {},
+  enableRareHeliumBackup = false,
+  maxConcurrency = 8,
+  fetchImpl = globalThis.fetch,
+  signal,
+}) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  const limit = Math.max(1, Math.min(Number(maxConcurrency) || 8, 16));
+  const results = new Array(items.length);
+  let cursor = 0;
+
+  async function worker() {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      const item = items[idx] || {};
+      results[idx] = await triageFleetObservability({
+        apiKey,
+        exportPolicy,
+        heartbeats: item.heartbeats || [],
+        receipts: item.receipts || [],
+        verifiedContext: item.verifiedContext ?? null,
+        operatorNote: item.operatorNote || "",
+        constraintChecks: item.constraintChecks || constraintChecks,
+        enableRareHeliumBackup,
+        fetchImpl,
+        signal,
+      });
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));
+  return results;
 }

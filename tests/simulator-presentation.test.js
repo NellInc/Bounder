@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { glossAdapterOutput, glossReason, glossScenario, outcomeHeadline, reasonLabel, receiptSourceLabel, stageBadge } from "../ui/receipt-copy.js";
+import { initialSelection, prepareFleetSource, replayFrame, requestedReplay, showFaultStatus, syncSelection } from "../ui/selection.js";
 import { asSentence } from "../ui/text.js";
 
 const bundle = JSON.parse(await readFile(new URL("../data/bounder-receipts.v1.json", import.meta.url), "utf8"));
@@ -105,4 +106,105 @@ test("source guard: starting quality comes from the page and the renderer's own 
   // Low power really drops shadows: the lights state changes and every material recompiles.
   assert.match(controller, /sun\.castShadow = !low;/);
   assert.match(controller, /material\.needsUpdate = true;/);
+});
+
+test("requested faults keep neutral decisions until their own evidence arrives", () => {
+  const nodes = new Map();
+  const root = {
+    querySelector(selector) {
+      if (!nodes.has(selector)) nodes.set(selector, { dataset: {} });
+      return nodes.get(selector);
+    },
+    querySelectorAll: () => []
+  };
+  const selection = initialSelection(new URLSearchParams("scenario=weather&resilience=continuity-lease-expiry"));
+  assert.equal(selection.scenario, "weather");
+  assert.equal(selection.knownFault, true);
+  showFaultStatus(root, selection);
+  assert.equal(nodes.get(".decision-code").textContent, "fault_pending");
+  assert.equal(nodes.get(".decision-outcome").textContent, "Pending");
+  assert.match(nodes.get(".receipt-source").textContent, /continuity lease expiry/);
+  showFaultStatus(root, selection, true);
+  assert.equal(nodes.get(".decision-code").textContent, "fault_unavailable");
+  assert.equal(nodes.get(".decision-outcome").textContent, "Unavailable");
+  assert.equal(nodes.get("[data-action='play']").disabled, true);
+  const invalid = initialSelection(new URLSearchParams("resilience=unknown"));
+  showFaultStatus(root, invalid);
+  assert.equal(nodes.get(".decision-code").textContent, "fault_unavailable");
+});
+
+const laboratory = JSON.parse(await readFile(new URL("../data/bounder-fleet-evidence.v1.json", import.meta.url), "utf8"));
+
+test("late evidence respects user selection and never substitutes a different fault for a shared link", () => {
+  const intent = (query) => initialSelection(new URLSearchParams(query));
+  const linked = intent("scenario=weather&resilience=continuity-lease-expiry");
+  assert.equal(requestedReplay(linked, undefined, false, true), undefined);
+  assert.equal(requestedReplay(linked, laboratory, false, false), "continuity-lease-expiry");
+  assert.equal(requestedReplay(linked, laboratory, true, true), undefined);
+  assert.equal(requestedReplay(intent("resilience=missing"), laboratory, false, true), undefined);
+  assert.equal(requestedReplay(intent("scenario=weather"), laboratory, false, true), undefined);
+  assert.equal(requestedReplay(intent(""), laboratory, false, true), laboratory.resilience.scenarios[0].id);
+});
+
+test("manual selection leaves the tour, preserves presentation and hash, and never rewrites embeds", () => {
+  const location = new URL("https://site.test/simulator.html?view=text&tour=1&step=rollback-proof&fleet=1&resilience=audit-outage#scenario-lab");
+  const writes = [];
+  const history = { replaceState: (_state, _title, url) => writes.push(url) };
+  syncSelection({ scenario: "weather" }, { location, history });
+  syncSelection({ scenario: "safe", fault: "network-partition", fleet: true }, { location, history });
+  location.searchParams.set("embed", "1");
+  syncSelection({ scenario: "safe" }, { location, history });
+  assert.deepEqual(writes, [
+    "/simulator.html?view=text&scenario=weather#scenario-lab",
+    "/simulator.html?view=text&resilience=network-partition&fleet=1#scenario-lab"
+  ]);
+});
+
+test("Fleet source retains lab ownership of timelines and never marks the pilot as the lab", () => {
+  const pilot = { evidence: { devices: [], summary: { devices: 100 } }, source: "recorded", sourceLabel: "Recorded software pilot", warning: "Offline" };
+  const combined = prepareFleetSource(laboratory, pilot);
+  assert.equal(combined.evidence.devices, pilot.evidence.devices);
+  assert.equal(combined.evidence.resilience, laboratory.resilience);
+  assert.equal(combined.sourceLabel, pilot.sourceLabel);
+  assert.equal(combined.warning, pilot.warning);
+  assert.equal(prepareFleetSource(undefined, pilot).evidence, pilot.evidence);
+  assert.equal(prepareFleetSource(laboratory).evidence, laboratory);
+  assert.equal(prepareFleetSource(laboratory).source, "fallback");
+  assert.equal(prepareFleetSource(), undefined);
+});
+
+test("replay frames use the recorded event and preserve the hold only from the decision onward", () => {
+  for (const scenario of laboratory.resilience.scenarios) {
+    for (const [cursor, held, outcome] of [
+      [-1, false, "Ready"], [0, false, "Monitoring"], [1, false, "Verifying"],
+      [2, true, "Held safely"], [3, true, "Audit recorded"], [1, false, "Verifying"], [-1, false, "Ready"]
+    ]) {
+      const event = scenario.events[cursor];
+      const frame = replayFrame(scenario, event && { at_ms: event.at_ms, code: event.code });
+      assert.equal(frame.cursor, cursor, scenario.id);
+      assert.equal(frame.event, event);
+      assert.equal(frame.held, held);
+      assert.equal(frame.outcome, outcome);
+    }
+    assert.equal(replayFrame(scenario, { at_ms: 0, code: "missing" }), undefined);
+  }
+});
+
+test("a laboratory replay cannot inherit individual rule passes from its display route", async () => {
+  const { selectReplayDetails } = await import("../ui/selection.js");
+  const classes = new Set(["is-pass", "is-failed", "is-monitoring"]);
+  const label = { textContent: "CLEAR" };
+  const row = {
+    classList: { add: (key) => classes.add(key), remove: (...keys) => keys.forEach((key) => classes.delete(key)) },
+    querySelector: () => label
+  };
+  const view = {
+    root: { querySelectorAll: () => [row] },
+    resilienceScenarios: { querySelectorAll: () => [] },
+    resilienceFields: Object.fromEntries(["name", "fault", "device", "expected", "response", "proof"].map((key) => [key, {}])),
+    resilienceScrubber: {}
+  };
+  selectReplayDetails(view, laboratory.resilience.scenarios[0]);
+  assert.deepEqual([...classes], ["is-unavailable"]);
+  assert.equal(label.textContent, "NOT RECORDED");
 });

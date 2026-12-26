@@ -59,7 +59,49 @@ export function makeBenchmarkHeartbeat(index, nowMs = BENCHMARK_NOW_MS) {
   };
 }
 
+const WORKLOADS = ["synchronized", "staggered", "expired", "partial"];
+
+function benchmarkCorpus(workload, guardianCount, nowMs) {
+  if (!WORKLOADS.includes(workload)) throw new Error("benchmark workload is invalid");
+  const expectedGuardians = [];
+  const heartbeats = [];
+  const receivedAtMs = new Map();
+  for (let index = 0; index < guardianCount; index += 1) {
+    const staggerMs = workload === "synchronized" ? 0 : index % 10_000;
+    const expired = workload === "expired" && index % 10 === 0;
+    const generatedMs = nowMs - staggerMs - (expired ? 60_000 : 0);
+    const heartbeat = makeBenchmarkHeartbeat(index, generatedMs);
+    expectedGuardians.push({ guardian_id: heartbeat.guardian_id, platform: heartbeat.platform });
+    if (workload === "partial" && index % 10 === 0) continue;
+    heartbeats.push(heartbeat);
+    receivedAtMs.set(heartbeat.guardian_id, generatedMs);
+  }
+  const expired = workload === "expired" ? Math.ceil(guardianCount / 10) : 0;
+  const missing = workload === "partial" ? Math.ceil(guardianCount / 10) : 0;
+  const observed = guardianCount - missing;
+  const expected = {
+    expected_guardians: guardianCount, observed_guardians: observed,
+    complete: missing === 0, healthy: missing + expired === 0,
+    healthy_guardians: observed - expired, unreachable: missing + expired,
+    heartbeat_expired: expired, missing_heartbeat: missing,
+    evaluated: observed * 10, allowed: observed * 8, held: observed * 2, failures: 0
+  };
+  return { expectedGuardians, heartbeats, receivedAtMs, expected };
+}
+
+function snapshotSummary(snapshot) {
+  return {
+    expected_guardians: snapshot?.expected_guardians, observed_guardians: snapshot?.observed_guardians,
+    complete: snapshot?.complete, healthy: snapshot?.healthy,
+    healthy_guardians: snapshot?.states?.healthy, unreachable: snapshot?.states?.unreachable,
+    heartbeat_expired: snapshot?.reason_counts?.heartbeat_expired, missing_heartbeat: snapshot?.reason_counts?.missing_heartbeat,
+    evaluated: snapshot?.decisions?.evaluated, allowed: snapshot?.decisions?.allowed,
+    held: snapshot?.decisions?.held, failures: snapshot?.decisions?.failures
+  };
+}
+
 export async function runObservabilityBenchmark({
+  workload = "synchronized",
   guardianCount = DEFAULT_OBSERVABILITY_BUDGETS.fleet_max_guardians,
   budgets: budgetOverrides = {},
   nowMs = BENCHMARK_NOW_MS,
@@ -77,15 +119,14 @@ export async function runObservabilityBenchmark({
   if (!Number.isSafeInteger(measuredRuns) || measuredRuns < 1 || measuredRuns > 9 || measuredRuns % 2 === 0) {
     throw new Error("benchmark measured count must be an odd integer from 1 through 9");
   }
-  const heartbeats = Array.from({ length: guardianCount }, (_, index) => makeBenchmarkHeartbeat(index, nowMs));
-  const expectedGuardians = heartbeats.map(({ guardian_id, platform }) => ({ guardian_id, platform }));
-  // Each heartbeat is received as it is generated; the map is built once, outside the timed runs.
-  const receivedAtMs = new Map(heartbeats.map(({ guardian_id }) => [guardian_id, nowMs]));
+  const { expectedGuardians, heartbeats, receivedAtMs, expected } = benchmarkCorpus(workload, guardianCount, nowMs);
   const aggregate = () => aggregator({ fleetId: "relief-fleet", expectedGuardians, heartbeats, receivedAtMs, nowMs, cycleStartedAtMs: nowMs, budgets });
   for (let run = 0; run < warmupRuns; run += 1) aggregate();
   const cpuSamples = [];
   const wallSamples = [];
+  const failures = [];
   let snapshot;
+  let observed;
   for (let run = 0; run < measuredRuns; run += 1) {
     const cpuStarted = cpuClock.now();
     const wallStarted = wallClock.now();
@@ -99,14 +140,27 @@ export async function runObservabilityBenchmark({
     }
     cpuSamples.push(cpuDuration);
     wallSamples.push(wallDuration);
+    // Every measured result must be correct. Check outside the timed region.
+    observed = snapshotSummary(snapshot);
+    for (const [key, value] of Object.entries(expected)) {
+      if (observed[key] !== value) {
+        failures.push(`aggregation result is incorrect: run ${run + 1}, ${key} expected ${value}, received ${observed[key]}`);
+        break;
+      }
+    }
   }
   const median = (samples) => [...samples].sort((left, right) => left - right)[Math.floor(samples.length / 2)];
   const aggregationCpuMs = median(cpuSamples);
   const aggregationWallMs = median(wallSamples);
-  const connected = await deriveFleetEvents({ currentHeartbeat: heartbeats[0], observedAtMs: nowMs, receivedAtMs: nowMs, budgets });
+  const correct = failures.length === 0;
+  // A one-Guardian partial run has no arrivals. Use a synthetic sample only for its byte checks.
+  const sample = heartbeats[0] ?? makeBenchmarkHeartbeat(0, nowMs);
+  const connected = await deriveFleetEvents({
+    currentHeartbeat: sample, observedAtMs: nowMs, receivedAtMs: receivedAtMs.get(sample.guardian_id) ?? nowMs, budgets
+  });
   const encoder = new TextEncoder();
   const sizes = {
-    heartbeat_bytes: encoder.encode(JSON.stringify(heartbeats[0])).byteLength,
+    heartbeat_bytes: encoder.encode(JSON.stringify(sample)).byteLength,
     snapshot_bytes: encoder.encode(JSON.stringify(snapshot)).byteLength,
     event_bytes: encoder.encode(JSON.stringify(connected[0])).byteLength
   };
@@ -115,19 +169,18 @@ export async function runObservabilityBenchmark({
     snapshot_bytes: budgets.snapshot_max_bytes,
     event_bytes: budgets.event_max_bytes
   };
-  const failures = [];
   for (const [key, value] of Object.entries(sizes)) if (value > limits[key]) failures.push(`${key} ${value} > ${limits[key]}`);
-  // A fast wrong answer is not a pass. Every benchmark heartbeat is healthy and fresh, so the
-  // snapshot must observe every Guardian and carry its own complete, healthy verdict.
-  if (snapshot?.complete !== true || snapshot?.healthy !== true || snapshot?.observed_guardians !== guardianCount) {
-    failures.push(`aggregation result is incorrect: observed ${snapshot?.observed_guardians} of ${guardianCount} Guardians, complete ${snapshot?.complete}, healthy ${snapshot?.healthy}`);
-  }
   if (guardianCount === budgets.fleet_max_guardians && aggregationCpuMs > budgets.aggregation_10000_max_cpu_ms) {
     failures.push(`aggregation_cpu_ms ${aggregationCpuMs.toFixed(3)} > ${budgets.aggregation_10000_max_cpu_ms}`);
   }
   return Object.freeze({
     version: "bounder-observability-benchmark/v2",
     scope: budgets.scope,
+    workload,
+    correct,
+    expected,
+    observed,
+    cpu_limit_ms: guardianCount === budgets.fleet_max_guardians ? budgets.aggregation_10000_max_cpu_ms : null,
     guardian_count: guardianCount,
     measurement: Object.freeze({
       pass_fail: "process-cpu-time",
@@ -149,7 +202,21 @@ export async function runObservabilityBenchmark({
 
 export async function runBenchmarkCli(args = process.argv.slice(2), logger = console, benchmarkOptions = {}) {
   if (args.length) throw new Error(`unknown benchmark arguments: ${args.join(" ")}`);
-  const result = await runObservabilityBenchmark(benchmarkOptions);
+  // Keep the v2 synchronized timings at the top level. Gate each distribution independently.
+  const workloads = {};
+  const failures = [];
+  for (const workload of WORKLOADS) {
+    const report = await runObservabilityBenchmark({ ...benchmarkOptions, workload });
+    workloads[workload] = report;
+    failures.push(...report.failures.map((failure) => `${workload}: ${failure}`));
+  }
+  const result = Object.freeze({
+    ...workloads.synchronized,
+    workloads,
+    correct: Object.values(workloads).every((report) => report.correct),
+    passed: failures.length === 0,
+    failures
+  });
   logger.log(JSON.stringify(result, null, 2));
   if (!result.passed) throw new Error(`observability benchmark failed: ${result.failures.join("; ")}`);
   return result;
