@@ -18,6 +18,8 @@ These results cover the remediation working tree while it still carried the 1.2.
 
 The 1.2.18 preflight loaded the selected module versions from the Git index. All 139 focused Node tests and six Python atlas tests passed. All four 10,000-Guardian workloads passed the 2,000 ms median process CPU budget. Synchronized arrivals took 406.848 ms, staggered arrivals 413.551 ms, expired reports 453.775 ms and partial arrivals 392.165 ms. The local logs are `tmp/release-1226-selected.log` and `tmp/release-1226-bench.json`. The system descriptor, generated views, documentation, workflow lint and design lint also passed.
 
+On [PR 68](https://github.com/NellInc/Bounder/pull/68), the [site quality job](https://github.com/NellInc/Bounder/actions/runs/51994322150/job/160759558179) for `b7728e3` passed both checkout integration cases and the selected gates. CodeQL flagged case-sensitive tag matching in the preload test. The follow-up handles mixed-case tags and requires the import map to exist before the preload script. All 26 interface tests passed locally. This correction changes no published file.
+
 ## Execution gates
 
 1. H1/H2/H3/M6. Resolve intent, state, facts, original exercise identity and tour in both simulator views. H5/M2. Preserve advisory holds and limit external context. M7. Repair wiki and isolate checkout-dependent tests from routine verification. Verify focused regressions, browser behaviour, docs and descriptor before phase 2.

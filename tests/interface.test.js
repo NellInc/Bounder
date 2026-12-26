@@ -246,8 +246,9 @@ test("an unavailable Fleet leaves no Loading text and says so in the count", () 
 });
 
 test("only 3D visits prepare the mapped modules, and drawing starts before the optional Fleet join", () => {
-  const script = [...simulatorHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(([, body]) => body.includes("modulepreload"));
-  assert.ok(script && simulatorHtml.indexOf('<script type="importmap">') < script.index);
+  const script = [...simulatorHtml.matchAll(/<script\s*>([\s\S]*?)<\/script\s*>/gi)].find(([, body]) => body.includes("modulepreload"));
+  const importMap = simulatorHtml.search(/<script\s+type="importmap"\s*>/i);
+  assert.ok(script && importMap >= 0 && importMap < script.index);
   for (const [search, supported, count] of [["?webgl=off&embed=1", true, 0], ["", false, 0], ["?scenario=civilian", true, 3]]) {
     const links = [];
     const classes = [];
