@@ -1,0 +1,65 @@
+name: Prepare Bounder footer year
+
+on:
+  schedule:
+    - cron: "37 1 1 1 *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/update-footer-year.yml"
+      - "ui/footer-year.js"
+      - "*.html"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check all five credits and prepare the no-script update
+        run: |
+          python3 - <<'PY'
+          import re
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          year = datetime.now(timezone.utc).year
+          credit = re.compile(r'(<p class="copyright">© <span data-current-year>)([0-9]{4})(?=</span> Nell Watson, Inc\.)')
+          script = '<script type="module" src="ui/footer-year.js"></script>'
+          for name in ("index", "simulator", "contact", "privacy", "terms"):
+              path = Path(name + ".html")
+              source = path.read_text(encoding="utf-8")
+              match = credit.search(source)
+              if not match or source.count("data-current-year") != 1 or source.count(script) != 1:
+                  raise SystemExit(f"Expected one managed footer and year script in {path}")
+              previous = int(match[2])
+              if previous > year:
+                  raise SystemExit(f"Refusing to roll back the footer in {path}")
+              if previous < year:
+                  path.write_text(source[:match.start(2)] + str(year) + source[match.end(2):], encoding="utf-8")
+          PY
+          git diff --check
+          git diff -- index.html simulator.html contact.html privacy.html terms.html > "$RUNNER_TEMP/footer.patch"
+          if test -s "$RUNNER_TEMP/footer.patch"; then
+            echo "changed=true" >> "$GITHUB_ENV"
+            echo "Review footer.patch through the protected Pages release process." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "All five footer years are current." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: env.changed == 'true'
+        with:
+          name: bounder-footer-year
+          path: ${{ runner.temp }}/footer.patch
+          if-no-files-found: error

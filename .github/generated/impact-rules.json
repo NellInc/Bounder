@@ -24,6 +24,7 @@
         "tests/browser-module-boundaries.test.js",
         "tests/producer-derivation.test.js",
         ".github/workflows/site-quality.yml",
+        ".github/workflows/update-footer-year.yml",
         ".gitignore",
         "scripts/validate-system.mjs",
         "tests/generated-control.test.js",
@@ -261,6 +262,7 @@
         "tests/browser-entry-side-effects.test.js",
         "tests/embedded-simulator-height.test.js",
         "ui/contact-form.js",
+        "ui/footer-year.js",
         "tests/contact-form.test.js"
       ],
       "commands": [

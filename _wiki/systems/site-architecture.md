@@ -3,7 +3,7 @@
 <!-- wiki:type = system -->
 <!-- wiki:scope = bounder -->
 <!-- wiki:created = 2026-05-23 -->
-<!-- wiki:updated = 2026-12-26 -->
+<!-- wiki:updated = 2027-01-02 -->
 <!-- wiki:status = active -->
 
 ## Summary
@@ -66,6 +66,8 @@ The module exports, browser structure, and build code define these roles. (`cont
 The homepage offers a self-hosted two-minute film through a native player with controls, a poster and `preload="auto"`. English captions accompany the film, and an eight-paragraph transcript remains available in a disclosure. The caption and transcript retain the simulation-only boundary and separate physical safety validation from browser exploration. The film and its captions have different version names, so the build pairs them through the page's own `<video>` markup before comparing their lengths. (`scripts/build-site.mjs:1016-1030 "findCaptionPairs"`) (`index.html:361-389 "bounder-explainer"`; `index.html:370 "simulation-only"`; `index.html:381 "physical safety remains a separate engineering and validation responsibility"`)
 
 ## Contact and rendering lifecycle
+
+The five copyright notices show the current UTC year on page load. On 1 January at 01:37 UTC, a read-only workflow checks the five markers and prepares a patch for any stale HTML fallback. Applying the patch still requires the protected publication process. (`index.html:583 "data-current-year"`, `ui/footer-year.js:1-4 "getUTCFullYear"`, `.github/workflows/update-footer-year.yml:3-65 "footer.patch"`)
 
 The contact page progressively enhances its existing Formspree form through `ui/contact-form.js`. A successful HTTP response must also contain a string `next` and no error fields before the page displays acceptance; the browser does not follow that returned URL. Query parameters cannot display success. Failure keeps the entered message and exposes an explicit hosted submission option, with a warning that retrying an unconfirmed submission could duplicate a message. Native form submission remains available without JavaScript. This describes source behavior only; actual provider acceptance and recipient delivery require separate live evidence. (`contact.html:100 "https://formspree.io/f/xqalyykn"`; `ui/contact-form.js:13-17`; `ui/contact-form.js:25-54`)
 
