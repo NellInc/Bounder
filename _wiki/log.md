@@ -201,3 +201,7 @@ Updated site architecture, observability, operating loop, generated routes and i
 ## [2026-12-26] Publication candidate 1.2.18
 
 Recorded 1.2.17 as published without a manifest and 1.2.18 as the unsealed candidate. Clarified how surplus and duplicate reports affect Fleet completeness. Updated the provenance seam, observability and architecture pages, and index. (`CHANGELOG.md:3-9 "1.2.18"`, `tests/guardian-fleet-observability.test.js:341-370 "surplus"`)
+
+## [2027-01-02] Annual footer year
+
+The five canonical pages update the year at page load. An annual read-only job prepares the HTML fallback patch for review. The existing publication and inventory checks still apply. (`ui/footer-year.js:1-4`, `.github/workflows/update-footer-year.yml:3-65`)
